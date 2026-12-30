@@ -1,7 +1,6 @@
 package com.dzwnk.exporter.tree;
 
-import java.util.HashMap;
-import java.util.List;
+import java.util.LinkedHashMap;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -9,12 +8,12 @@ import com.google.gson.JsonObject;
 import net.runelite.api.Client;
 
 public class TreeBranch extends TreeElement {
-	private final HashMap<String, TreeElement> elements = new HashMap<>();
+	private final LinkedHashMap<String, TreeElement> elements = new LinkedHashMap<>();
 
-	public TreeBranch(TreeEntry... elements) {
-		List.of(elements).stream().forEach(element -> {
-			this.elements.put(element.getTag(), element.getElement());
-		});
+	public TreeBranch(TreeEntry... entries) {
+		for (TreeEntry entry : entries) {
+			this.elements.put(entry.getTag(), entry.getElement());
+		}
 	}
 
 	@Override
