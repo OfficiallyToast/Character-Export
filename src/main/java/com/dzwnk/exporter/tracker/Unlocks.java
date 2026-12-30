@@ -149,6 +149,9 @@ public class Unlocks {
 				varbitFlag("serrated_tip", VarbitID.GIANTS_FOUNDRY_UNLOCKED_MOULD_TIP_9),
 				varbitFlag("needle_point", VarbitID.GIANTS_FOUNDRY_UNLOCKED_MOULD_TIP_10),
 				varbitFlag("the_point", VarbitID.GIANTS_FOUNDRY_UNLOCKED_MOULD_TIP_11)
+			),
+			branch("motherlode_mine",
+				varbitFlag("bigger_sack", VarbitID.MOTHERLODE_BIGGERSACK)
 			)
 		)
 	);

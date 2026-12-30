@@ -44,6 +44,10 @@ public class ChainInteger extends ChainObject<Integer> {
 	public ChainString getStringFromStructID(final int paramID) {
 		return new ChainString(client, obj.map(structID -> RuneliteStruct.getStringFromStruct(client, structID, paramID)));
 	}
+
+	public ChainString getItemNameFromItemID() {
+        return new ChainString(client, obj.map(itemID -> client.getItemDefinition(itemID).getName()));
+	}
 	
 	public JsonElement toJson() {
 		return obj.map(i -> (JsonElement) new JsonPrimitive(i))
