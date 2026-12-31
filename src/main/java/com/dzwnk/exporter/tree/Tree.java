@@ -3,8 +3,10 @@ package com.dzwnk.exporter.tree;
 import com.dzwnk.exporter.tree.container.LiveContainerNode;
 import com.dzwnk.exporter.tree.container.ObservedContainerNode;
 import com.dzwnk.exporter.tree.skill.SkillNode;
+import com.dzwnk.exporter.tree.varbit.VarbitAtLeastNode;
 import com.dzwnk.exporter.tree.varbit.VarbitFlagNode;
 import com.dzwnk.exporter.tree.varbit.VarbitNumberNode;
+import com.dzwnk.exporter.tree.varp.VarpBitNode;
 import com.dzwnk.exporter.tree.varp.VarpFlagNode;
 import com.dzwnk.exporter.tree.varp.VarpNumberNode;
 
@@ -27,6 +29,14 @@ public class Tree {
 
 	public static TreeEntry varbitNumber(final String tag, final @Varbit int varbit) {
 		return entry(tag, new VarbitNumberNode(varbit));
+	}
+
+	public static TreeEntry varbitAtLeast(final String tag, final @Varbit int varbit, final int required) {
+		return entry(tag, new VarbitAtLeastNode(varbit, required));
+	}
+
+	public static TreeEntry varpBit(final String tag, final @Varp int varp, final int bit) {
+		return entry(tag, new VarpBitNode(varp, bit));
 	}
 
 	public static TreeEntry varpFlag(final String tag, final @Varp int varp) {
