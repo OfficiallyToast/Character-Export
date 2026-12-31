@@ -1,25 +1,32 @@
 package com.dzwnk.exporter.tree.varbit;
 
-import com.dzwnk.exporter.tree.TreeElement;
+import com.dzwnk.exporter.tree.TreeValue;
 
 import lombok.Getter;
+import net.runelite.api.Client;
 import net.runelite.api.annotations.Varbit;
 
-public abstract class VarbitNode extends TreeElement {
+public abstract class VarbitNode extends TreeValue {
 	@Getter
 	protected final int varbit;
 
 	public VarbitNode(final @Varbit int varbit) {
 		this.varbit = varbit;
 	}
+	
+	@Override
+	public void onVarbitChange(Client client, int varbit) {
+		if (varbit == this.varbit) 
+			onVarbitChange(client);
+	}
+
+	public abstract void onVarbitChange(Client client);
 
 	@Override
-	public boolean consumesVarbit(int varbit) {
-		return varbit == this.varbit;
+	public void onVarpChange(Client client, int varp) {
 	}
 
 	@Override
-	public boolean consumesVarp(int varp) {
-		return false;
+	public void onContainerChange() {
 	}
 }

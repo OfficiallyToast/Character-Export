@@ -25,9 +25,6 @@
  */
 package com.dzwnk.exporter;
 
-import com.dzwnk.exporter.export.Exporter;
-import com.dzwnk.exporter.export.SnapshotWriter;
-import com.dzwnk.exporter.export.TreeDataset;
 import com.dzwnk.exporter.tracker.Account;
 import com.dzwnk.exporter.tracker.Bosses;
 import com.dzwnk.exporter.tracker.Farming;
@@ -36,29 +33,27 @@ import com.dzwnk.exporter.tracker.Points;
 import com.dzwnk.exporter.tracker.Slayer;
 import com.dzwnk.exporter.tracker.Storage;
 import com.dzwnk.exporter.tracker.Unlocks;
-import com.google.gson.Gson;
+import com.google.inject.Inject;
 import com.google.inject.Provides;
-import java.time.Instant;
-import java.util.List;
-import java.util.concurrent.Future;
-import javax.inject.Inject;
+
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.Optional;
+
+import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
-import net.runelite.api.Player;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.VarbitChanged;
 import net.runelite.client.RuneLite;
 import net.runelite.client.config.ConfigManager;
-import net.runelite.client.config.RuneScapeProfileType;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.events.ClientShutdown;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
-import net.runelite.client.ui.ClientToolbar;
-import net.runelite.client.ui.NavigationButton;
-import net.runelite.client.util.ImageUtil;
 
 @Slf4j
 @PluginDescriptor(
@@ -71,104 +66,117 @@ public class CharacterStateExporterPlugin extends Plugin
 {
     static final String PLUGIN_VERSION = "1.0.0";
 
+	ArrayList<Dataset> datasets = new ArrayList<>();
+	Optional<String> lastPlayer = Optional.empty();
+
+	@Getter
 	@Inject
-	private Client client;
-	@Inject
-	private Gson gson;
+	Client client;
+
+	@Getter
 	@Inject
 	private CharacterStateExporterConfig config;
-	@Inject
-	private ClientToolbar clientToolbar;
-
-	private SnapshotWriter writer;
-	private Exporter exporter;
-	private NavigationButton navButton;
-	private boolean inSession;
 
 	@Provides
 	CharacterStateExporterConfig provideConfig(ConfigManager configManager) {
 		return configManager.getConfig(CharacterStateExporterConfig.class);
 	}
 
-	@Override
-	protected void startUp() {
-		writer = new SnapshotWriter(gson);
-		exporter = new Exporter(List.of(
-			new TreeDataset("account", Account.TREE),
-			new TreeDataset("bosses", Bosses.TREE),
-			new TreeDataset("farming", Farming.TREE),
-			new TreeDataset("player_owned_house", PlayerOwnedHouse.TREE),
-			new TreeDataset("points", Points.TREE),
-			new TreeDataset("slayer", Slayer.TREE),
-			new TreeDataset("storage", Storage.TREE),
-			new TreeDataset("unlocks", Unlocks.TREE)
-		), writer, RuneLite.RUNELITE_DIR.toPath().resolve("character-exporter"));
-		inSession = false;
-
-		navButton = NavigationButton.builder()
-			.tooltip("Character Export")
-			.icon(ImageUtil.loadImageResource(CharacterStateExporterPlugin.class, "sidebar_icon.png"))
-			.priority(10)
-			.panel(new ExporterPanel(exporter))
-			.build();
-		clientToolbar.addNavigation(navButton);
+	public Path getBasePath() {
+		return RuneLite.RUNELITE_DIR.toPath().resolve("character-exporter");
 	}
 
 	@Override
-	protected void shutDown() {
-		clientToolbar.removeNavigation(navButton);
-		exporter.saveChanges();
-		writer.close();
+	protected void startUp() {
+		datasets.add(new Dataset("account", this, Account.createTree()));
+		datasets.add(new Dataset("bosses", this, Bosses.createTree()));
+		datasets.add(new Dataset("farming", this, Farming.createTree()));
+		datasets.add(new Dataset("player_owned_house", this, PlayerOwnedHouse.createTree()));
+		datasets.add(new Dataset("points", this, Points.createTree()));
+		datasets.add(new Dataset("slayer", this, Slayer.createTree()));
+		datasets.add(new Dataset("storage", this, Storage.createTree()));
+		datasets.add(new Dataset("unlocks", this, Unlocks.createTree()));
+	}
+
+	private void saveDatasets() {
+		lastPlayer.ifPresent(player -> {
+			datasets.forEach(dataset -> {
+				dataset.save();
+			});
+		});
+	}
+
+	private void lazySaveDatasets() {
+		lastPlayer.ifPresent(player -> {
+			datasets.forEach(dataset -> {
+				dataset.lazySave();
+			});
+		});
+	}
+
+	private void loadDatasets() {
+		lastPlayer.ifPresent(player -> {
+			datasets.forEach(dataset -> {
+				dataset.load();
+			});
+		});
+	}
+
+	private void onLogin() {
+		lastPlayer = Optional.of(client.getLocalPlayer().getName());
+		loadDatasets();
+	}
+
+	private void onLogout() {
+		saveDatasets();
+		lastPlayer = Optional.empty();
 	}
 
 	@Subscribe
 	public void onVarbitChanged(VarbitChanged event) {
-		exporter.onVarbitChanged(event);
+		int varbit = event.getVarbitId();
+		if (varbit == -1) {
+			int varp = event.getVarpId();
+			datasets.forEach(dataset -> dataset.onVarpChanged(varp));
+		} else {
+			datasets.forEach(dataset -> dataset.onVarbitChanged(varbit));
+		}
 	}
 
 	@Subscribe
 	public void onGameTick(GameTick event) {
-		if (client.getGameState() != GameState.LOGGED_IN) {
-			return;
-		}
-		if (!inSession) {
-			startSession();
-			return; // Start reading on the next tick
-		}
-		exporter.onTick(client, config.exportFrequency().getInterval(), Instant.now());
-	}
-
-	private static String toFolderName(final String playerName) {
-		return playerName.trim().replaceAll("[^A-Za-z0-9 _-]", "_");
-	}
-
-	private void startSession() {
-		Player player = client.getLocalPlayer();
-		boolean standardWorld = RuneScapeProfileType.getCurrent(client) == RuneScapeProfileType.STANDARD;
-		if (player != null && player.getName() != null && standardWorld) {
-			exporter.startSession(toFolderName(player.getName()), Instant.now());
-			inSession = true;
-		}
+		lazySaveDatasets();
 	}
 
 	@Subscribe
 	public void onGameStateChanged(GameStateChanged event) {
-		switch (event.getGameState()) {
-			case LOGIN_SCREEN:
-			case HOPPING:
+		GameState state = event.getGameState();
+		switch (state) {
 			case CONNECTION_LOST:
-				exporter.saveChanges();
-				inSession = false;
+			case LOGIN_SCREEN:
+				onLogout();
 				break;
+			case LOGGED_IN:
+				onLogin();
+				break;
+			case LOADING:
+			case LOGGING_IN:
+			case LOGIN_SCREEN_AUTHENTICATOR:
+			case STARTING:
+			case UNKNOWN:
+			case HOPPING:
 			default:
 				break;
 		}
 	}
 
+	@Override
+	protected void shutDown() {
+		saveDatasets();
+	}
+
 	@Subscribe
 	public void onClientShutdown(ClientShutdown event) {
-		for (Future<?> write : exporter.saveChanges()) {
-			event.waitFor(write);
-		}
+		saveDatasets();
 	}
 }

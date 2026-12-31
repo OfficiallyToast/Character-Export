@@ -1,6 +1,5 @@
 package com.dzwnk.exporter.tree.varp;
 
-import com.google.gson.JsonElement;
 import com.google.gson.JsonPrimitive;
 
 import net.runelite.api.Client;
@@ -11,7 +10,7 @@ public class VarpFlagNode extends VarpNode {
 	}
 
 	@Override
-	public JsonElement toGson(Client client) {
-		return new JsonPrimitive(client.getVarpValue(varp) > 0);
+	public void onVarpChange(Client client) {
+		updateCache(new JsonPrimitive(client.getVarpValue(varp) > 0));
 	}
 }

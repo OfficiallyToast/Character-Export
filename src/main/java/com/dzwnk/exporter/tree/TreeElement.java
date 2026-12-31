@@ -7,7 +7,12 @@ import net.runelite.api.annotations.Varbit;
 import net.runelite.api.annotations.Varp;
 
 public abstract class TreeElement {
-	public abstract boolean consumesVarbit(final @Varbit int varbit);
-	public abstract boolean consumesVarp(final @Varp int varp);
-	public abstract JsonElement toGson(Client client);
+	public abstract void loadJson(JsonElement element);
+	public abstract JsonElement toJson();
+
+	public abstract void onVarbitChange(Client client, final @Varbit int varbit);
+	public abstract void onVarpChange(Client client, final @Varp int varp);
+	public abstract void onContainerChange();
+	public abstract boolean hasChanged();
+	public abstract void clearChanged();
 }

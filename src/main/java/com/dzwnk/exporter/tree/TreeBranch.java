@@ -2,37 +2,62 @@ package com.dzwnk.exporter.tree;
 
 import java.util.LinkedHashMap;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
 import net.runelite.api.Client;
 
+// Produces no JsonElements of it's own, simply collates it's TreeElement children's into a map
 public class TreeBranch extends TreeElement {
-	private final LinkedHashMap<String, TreeElement> elements = new LinkedHashMap<>();
+	LinkedHashMap<String, TreeElement> elements = new LinkedHashMap<>();
 
-	public TreeBranch(TreeEntry... entries) {
+	public TreeBranch(final TreeEntry... entries) {
 		for (TreeEntry entry : entries) {
-			this.elements.put(entry.getTag(), entry.getElement());
+			this.elements.put(entry.getKey(), entry.getElement());
 		}
 	}
 
 	@Override
-	public boolean consumesVarbit(int varbit) {
-		return elements.values().stream().anyMatch(elem -> elem.consumesVarbit(varbit));
+	public void onVarbitChange(Client client, int varbit) {
+		this.elements.values().forEach(element -> element.onVarbitChange(client, varbit));
 	}
 
 	@Override
-	public boolean consumesVarp(int varp) {
-		return elements.values().stream().anyMatch(elem -> elem.consumesVarp(varp));
+	public void onVarpChange(Client client, int varp) {
+		this.elements.values().forEach(element -> element.onVarpChange(client, varp));
 	}
 
 	@Override
-	public JsonElement toGson(Client client) {
+	public void onContainerChange() {
+		this.elements.values().forEach(element -> element.onContainerChange());
+	}
+
+	@Override
+	public boolean hasChanged() {
+		return elements.values().stream().anyMatch(element -> element.hasChanged());
+	}
+
+	@Override
+	public void clearChanged() {
+		elements.values().stream().forEach(element -> element.clearChanged());
+	}
+
+	@Override
+	public void loadJson(JsonElement element) {
+		if (!element.isJsonObject()) return;
+		JsonObject obj = element.getAsJsonObject();
+		for (String key : obj.keySet()) {
+			if (elements.containsKey(key)) {
+				elements.get(key).loadJson(obj.get(key));
+			}
+		}
+	}
+
+	@Override
+	public JsonElement toJson() {
 		JsonObject obj = new JsonObject();
-		this.elements.forEach((tag, element) -> {
-			obj.add(tag, element.toGson(client));
-		});
+		elements.forEach((key, element) -> obj.add(key, element.toJson()));
 		return obj;
 	}
-
 }

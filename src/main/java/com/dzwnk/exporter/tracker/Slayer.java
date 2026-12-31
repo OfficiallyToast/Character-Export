@@ -21,105 +21,107 @@ import net.runelite.api.gameval.VarPlayerID;
 import net.runelite.api.gameval.VarbitID;
 
 public class Slayer {
-	public static final TreeBranch TREE = new TreeBranch(
-		varbitNumber("slayer_points", VarbitID.SLAYER_POINTS),
-		branch("current_task",
-			entry("monster", new CurrentSlayerMonsterNode()),
-			entry("start", new TaskOriginalCountNode()),
-			entry("master", new SlayerMasterNode()),
-			entry("area", new SlayerAreaNode()),
-			varpNumber("remaining", VarPlayerID.SLAYER_COUNT)
+	public static TreeBranch createTree() {
+		return new TreeBranch(
+			varbitNumber("slayer_points", VarbitID.SLAYER_POINTS),
+			branch("current_task",
+				entry("monster", new CurrentSlayerMonsterNode()),
+				entry("start", new TaskOriginalCountNode()),
+				entry("master", new SlayerMasterNode()),
+				entry("area", new SlayerAreaNode()),
+				varpNumber("remaining", VarPlayerID.SLAYER_COUNT)
 
-		),
-		branch("tasks_completed",
-			varbitNumber("basic", VarbitID.SLAYER_TASKS_COMPLETED),
-			varbitNumber("wilderness", VarbitID.SLAYER_WILDERNESS_TASKS_COMPLETED),
-			varpNumber("mortimer", VarPlayerID.SLAYER_MORTIMER_TASKS_COMPLETED)
-		),
-		branch("toggle_off",
-			varbitFlag("fossil_wyverns", VarbitID.SLAYER_TOGGLEOFF_FOSSILWYVERNBLOCK),
-			varbitFlag("longer_revenants", VarbitID.SLAYER_TOGGLEOFF_LONGERREVENANTS),
-			varbitFlag("superior_mobs", VarbitID.SLAYER_TOGGLEOFF_SUPERIORMOBS)
-		),
-		branch("blocked",
-			array("duradel",
-                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_DURADEL_1),
-                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_DURADEL_2),
-                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_DURADEL_3),
-                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_DURADEL_4),
-                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_DURADEL_5),
-                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_DURADEL_6),
-                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_DURADEL_DIARY)
 			),
-			array("turael",
-                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_TURAEL_1),
-                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_TURAEL_2),
-                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_TURAEL_3),
-                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_TURAEL_4),
-                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_TURAEL_5),
-                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_TURAEL_6),
-                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_TURAEL_DIARY)
+			branch("tasks_completed",
+				varbitNumber("basic", VarbitID.SLAYER_TASKS_COMPLETED),
+				varbitNumber("wilderness", VarbitID.SLAYER_WILDERNESS_TASKS_COMPLETED),
+				varpNumber("mortimer", VarPlayerID.SLAYER_MORTIMER_TASKS_COMPLETED)
 			),
-			array("mazchna",
-                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_MAZCHNA_1),
-                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_MAZCHNA_2),
-                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_MAZCHNA_3),
-                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_MAZCHNA_4),
-                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_MAZCHNA_5),
-                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_MAZCHNA_6),
-                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_MAZCHNA_DIARY)
+			branch("toggle_off",
+				varbitFlag("fossil_wyverns", VarbitID.SLAYER_TOGGLEOFF_FOSSILWYVERNBLOCK),
+				varbitFlag("longer_revenants", VarbitID.SLAYER_TOGGLEOFF_LONGERREVENANTS),
+				varbitFlag("superior_mobs", VarbitID.SLAYER_TOGGLEOFF_SUPERIORMOBS)
 			),
-			array("vannaka",
-                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_VANNAKA_1),
-                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_VANNAKA_2),
-                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_VANNAKA_3),
-                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_VANNAKA_4),
-                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_VANNAKA_5),
-                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_VANNAKA_6),
-                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_VANNAKA_DIARY)
-			),
-			array("chaeldar",
-                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_CHAELDAR_1),
-                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_CHAELDAR_2),
-                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_CHAELDAR_3),
-                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_CHAELDAR_4),
-                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_CHAELDAR_5),
-                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_CHAELDAR_6),
-                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_CHAELDAR_DIARY)
-			),
-			array("konar",
-                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_KONAR_1),
-                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_KONAR_2),
-                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_KONAR_3),
-                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_KONAR_4),
-                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_KONAR_5),
-                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_KONAR_6),
-                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_KONAR_DIARY)
-			),
-			array("nieve",
-                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_NIEVE_1),
-                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_NIEVE_2),
-                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_NIEVE_3),
-                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_NIEVE_4),
-                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_NIEVE_5),
-                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_NIEVE_6),
-                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_NIEVE_DIARY)
-			),
-			array("krystilia",
-                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_KRYSTILIA_1),
-                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_KRYSTILIA_2),
-                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_KRYSTILIA_3),
-                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_KRYSTILIA_4),
-                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_KRYSTILIA_5),
-                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_KRYSTILIA_6),
-                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_KRYSTILIA_DIARY)
-			),
-			array("mortimer",
-                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_MORTIMER_1),
-                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_MORTIMER_2)
+			branch("blocked",
+				array("duradel",
+	                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_DURADEL_1),
+	                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_DURADEL_2),
+	                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_DURADEL_3),
+	                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_DURADEL_4),
+	                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_DURADEL_5),
+	                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_DURADEL_6),
+	                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_DURADEL_DIARY)
+				),
+				array("turael",
+	                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_TURAEL_1),
+	                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_TURAEL_2),
+	                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_TURAEL_3),
+	                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_TURAEL_4),
+	                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_TURAEL_5),
+	                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_TURAEL_6),
+	                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_TURAEL_DIARY)
+				),
+				array("mazchna",
+	                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_MAZCHNA_1),
+	                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_MAZCHNA_2),
+	                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_MAZCHNA_3),
+	                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_MAZCHNA_4),
+	                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_MAZCHNA_5),
+	                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_MAZCHNA_6),
+	                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_MAZCHNA_DIARY)
+				),
+				array("vannaka",
+	                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_VANNAKA_1),
+	                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_VANNAKA_2),
+	                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_VANNAKA_3),
+	                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_VANNAKA_4),
+	                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_VANNAKA_5),
+	                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_VANNAKA_6),
+	                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_VANNAKA_DIARY)
+				),
+				array("chaeldar",
+	                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_CHAELDAR_1),
+	                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_CHAELDAR_2),
+	                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_CHAELDAR_3),
+	                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_CHAELDAR_4),
+	                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_CHAELDAR_5),
+	                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_CHAELDAR_6),
+	                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_CHAELDAR_DIARY)
+				),
+				array("konar",
+	                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_KONAR_1),
+	                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_KONAR_2),
+	                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_KONAR_3),
+	                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_KONAR_4),
+	                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_KONAR_5),
+	                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_KONAR_6),
+	                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_KONAR_DIARY)
+				),
+				array("nieve",
+	                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_NIEVE_1),
+	                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_NIEVE_2),
+	                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_NIEVE_3),
+	                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_NIEVE_4),
+	                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_NIEVE_5),
+	                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_NIEVE_6),
+	                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_NIEVE_DIARY)
+				),
+				array("krystilia",
+	                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_KRYSTILIA_1),
+	                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_KRYSTILIA_2),
+	                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_KRYSTILIA_3),
+	                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_KRYSTILIA_4),
+	                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_KRYSTILIA_5),
+	                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_KRYSTILIA_6),
+	                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_KRYSTILIA_DIARY)
+				),
+				array("mortimer",
+	                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_MORTIMER_1),
+	                new SlayerMonsterNode(VarbitID.SLAYER_BLOCKED_MORTIMER_2)
+				)
 			)
-		)
-	);
+		);
+	}
 
 	private static class SlayerMonsterNode extends VarbitNode {
 		public SlayerMonsterNode(int varbit) {
@@ -127,8 +129,8 @@ public class Slayer {
 		}
 
 		@Override
-		public JsonElement toGson(Client client) {
-			return GameDataWrapper.getSlayerMonsterName(GameDataWrapper.getVarbitValue(client, varbit));
+		public void onVarbitChange(Client client) {
+			updateCache(GameDataWrapper.getSlayerMonsterName(GameDataWrapper.getVarbitValue(client, varbit)));
 		}
 	}
 
@@ -142,12 +144,13 @@ public class Slayer {
 		}
 
 		@Override
-		public JsonElement toGson(Client client) {
+		public void onChange(Client client) {
 			ChainInteger slayerMonsterID = GameDataWrapper.getVarpValue(client, VARP_TARGET);
 			if (!slayerMonsterID.valueEquals(SLAYER_TARGET_BOSS_ID)) {
-				return GameDataWrapper.getSlayerMonsterName(slayerMonsterID);
+				updateCache(GameDataWrapper.getSlayerMonsterName(slayerMonsterID));
+			} else {
+				updateCache(GameDataWrapper.getSlayerBossMonsterName(GameDataWrapper.getVarbitValue(client, VARB_BOSS_TARGET)));
 			}
-			return GameDataWrapper.getSlayerBossMonsterName(GameDataWrapper.getVarbitValue(client, VARB_BOSS_TARGET));
 		}
 	}
 
@@ -162,7 +165,7 @@ public class Slayer {
 		}
 
 		@Override
-		public JsonElement toGson(Client client) {
+		public void onChange(Client client) {
 			int original = client.getVarpValue(VARP_COUNT_ORIGINAL);
 			if (client.getVarbitValue(VARB_MODIFIER_ID) == 2) { // Magic value
 				int value = client.getVarbitValue(VARB_MODIFIER_VALUE);
@@ -173,7 +176,7 @@ public class Slayer {
 					original += value;
 				}
 			}
-			return new JsonPrimitive(original);
+			updateCache(new JsonPrimitive(original));
 		}
 	}
 
@@ -196,11 +199,11 @@ public class Slayer {
                 super(VarbitID.SLAYER_MASTER);
         }
 
-        @Override
-        public JsonElement toGson(Client client) {
-                String name = NAMES.get(client.getVarbitValue(varbit));
-                return name == null ? JsonNull.INSTANCE : new JsonPrimitive(name);
-        }
+		@Override
+		public void onVarbitChange(Client client) {
+			String name = NAMES.get(client.getVarbitValue(varbit));
+			updateCache(name == null ? JsonNull.INSTANCE : new JsonPrimitive(name));
+		}
 }
 
 	private static class SlayerAreaNode extends VarpNode {
@@ -208,12 +211,14 @@ public class Slayer {
 			super(VarPlayerID.SLAYER_AREA);
         }
 
-        @Override
-        public JsonElement toGson(Client client) {
-			return GameDataWrapper.getVarpValue(client, varp)
-				.findFirstTableRowFromValue(DBTableID.SlayerArea.ID, DBTableID.SlayerArea.COL_AREA_ID, 0)
-				.getStringFromTableRow(DBTableID.SlayerArea.COL_AREA_NAME_IN_HELPER)
-				.toJson();
-        }
+		@Override
+		public void onVarpChange(Client client) {
+			updateCache(
+				GameDataWrapper.getVarpValue(client, varp)
+					.findFirstTableRowFromValue(DBTableID.SlayerArea.ID, DBTableID.SlayerArea.COL_AREA_ID, 0)
+					.getStringFromTableRow(DBTableID.SlayerArea.COL_AREA_NAME_IN_HELPER)
+					.toJson()
+			);
+		}
 }
 }

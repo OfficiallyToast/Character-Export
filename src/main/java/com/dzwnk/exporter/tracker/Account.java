@@ -15,10 +15,12 @@ import net.runelite.api.gameval.VarPlayerID;
 import net.runelite.api.gameval.VarbitID;
 
 public class Account {
-	public static final TreeBranch TREE = new TreeBranch(
-		entry("account_type", new AccountTypeNode()),
-		varpNumber("quest_points", VarPlayerID.QP)
-	);
+	public static TreeBranch createTree() {
+		return new TreeBranch(
+			entry("account_type", new AccountTypeNode()),
+			varpNumber("quest_points", VarPlayerID.QP)
+		);
+	}
 
 	private static class AccountTypeNode extends VarbitNode {
 		// Same numbering as the game's enum 859, which has no entry for 0
@@ -37,9 +39,9 @@ public class Account {
 		}
 
 		@Override
-		public JsonElement toGson(Client client) {
+		public void onVarbitChange(Client client) {
 			String name = NAMES.get(client.getVarbitValue(varbit));
-			return name == null ? JsonNull.INSTANCE : new JsonPrimitive(name);
+			updateCache(name == null ? JsonNull.INSTANCE : new JsonPrimitive(name));
 		}
 	}
 }

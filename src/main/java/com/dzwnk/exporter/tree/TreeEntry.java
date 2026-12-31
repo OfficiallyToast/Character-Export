@@ -2,18 +2,14 @@ package com.dzwnk.exporter.tree;
 
 import lombok.Getter;
 
-/**
- * Use as a convenience class when building a tree
- * TreeEntry
- */
 public class TreeEntry {
 	@Getter
-	private final String tag;
+	private final String key;
 	@Getter
 	private final TreeElement element;
 
-	public TreeEntry(String tag, TreeElement element) {
-		this.tag = tag;
+	public TreeEntry(final String key, final TreeElement element) {
+		this.key = key;
 		this.element = element;
 	}
 }

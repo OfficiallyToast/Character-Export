@@ -2,9 +2,11 @@ package com.dzwnk.exporter.tree.composite;
 
 import java.util.Set;
 
-import com.dzwnk.exporter.tree.TreeElement;
+import com.dzwnk.exporter.tree.TreeValue;
 
-public abstract class CompositeNode extends TreeElement {
+import net.runelite.api.Client;
+
+public abstract class CompositeNode extends TreeValue {
 	private final Set<Integer> varbits;
 	private final Set<Integer> varps;
 
@@ -14,12 +16,20 @@ public abstract class CompositeNode extends TreeElement {
 	}
 
 	@Override
-	public boolean consumesVarbit(int varbit) {
-		return varbits.contains(varbit);
+	public void onVarbitChange(Client client, int varbit) {
+		if (varbits.contains(varbit))
+			onChange(client);
 	}
 
 	@Override
-	public boolean consumesVarp(int varp) {
-		return varps.contains(varp);
+	public void onVarpChange(Client client, int varp) {
+		if (varps.contains(varp))
+			onChange(client);
+	}
+
+	public abstract void onChange(Client client);
+
+	@Override
+	public void onContainerChange() {
 	}
 }

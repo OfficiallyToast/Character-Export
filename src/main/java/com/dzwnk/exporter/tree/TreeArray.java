@@ -1,14 +1,16 @@
 package com.dzwnk.exporter.tree;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 
 import net.runelite.api.Client;
 
+// Produces no JsonElements of it's own, simply collates it's TreeElement children's into an array
 public class TreeArray extends TreeElement {
-	private final ArrayList<TreeElement> elements = new ArrayList<>();
+	ArrayList<TreeElement> elements = new ArrayList<>();
 
 	public TreeArray(final TreeElement... elements) {
 		for (TreeElement elem : elements) {
@@ -17,22 +19,43 @@ public class TreeArray extends TreeElement {
 	}
 
 	@Override
-	public boolean consumesVarbit(int varbit) {
-		return elements.stream().anyMatch(elem -> elem.consumesVarbit(varbit));
+	public void onVarbitChange(Client client, int varbit) {
+		this.elements.forEach(element -> element.onVarbitChange(client, varbit));
 	}
 
 	@Override
-	public boolean consumesVarp(int varp) {
-		return elements.stream().anyMatch(elem -> elem.consumesVarp(varp));
+	public void onVarpChange(Client client, int varp) {
+		this.elements.forEach(element -> element.onVarpChange(client, varp));
 	}
 
 	@Override
-	public JsonElement toGson(Client client) {
-		JsonArray array = new JsonArray();
-		for (TreeElement elem : elements) {
-			array.add(elem.toGson(client));
+	public void onContainerChange() {
+		this.elements.forEach(element -> element.onContainerChange());
+	}
+
+	@Override
+	public boolean hasChanged() {
+		return elements.stream().anyMatch(element -> element.hasChanged());
+	}
+
+	@Override
+	public void clearChanged() {
+		elements.stream().forEach(element -> element.clearChanged());
+	}
+
+	@Override
+	public void loadJson(JsonElement element) {
+		if (!element.isJsonArray()) return;
+		JsonArray array = element.getAsJsonArray();
+		for (int i = 0; i < elements.size() && i < array.size(); i++) {
+			elements.get(i).loadJson(array.get(i));
 		}
+	}
+
+	@Override
+	public JsonElement toJson() {
+		JsonArray array = new JsonArray();
+		elements.forEach(element -> array.add(element.toJson()));
 		return array;
 	}
-	
 }

@@ -1,25 +1,31 @@
 package com.dzwnk.exporter.tree.varp;
 
-import com.dzwnk.exporter.tree.TreeElement;
+import com.dzwnk.exporter.tree.TreeValue;
 
 import lombok.Getter;
+import net.runelite.api.Client;
 import net.runelite.api.annotations.Varp;
 
-public abstract class VarpNode extends TreeElement {
+public abstract class VarpNode extends TreeValue {
 	@Getter
 	protected final int varp;
 
 	public VarpNode(final @Varp int varp) {
 		this.varp = varp;
 	}
+	@Override
+	public void onVarpChange(Client client, int varp) {
+		if (varp == this.varp)
+			onVarpChange(client);
+	}
+
+	public abstract void onVarpChange(Client client);
 
 	@Override
-	public boolean consumesVarbit(int varbit) {
-		return false;
+	public void onVarbitChange(Client client, int varbit) {
 	}
 
 	@Override
-	public boolean consumesVarp(int varp) {
-		return varp == this.varp;
+	public void onContainerChange() {
 	}
 }
