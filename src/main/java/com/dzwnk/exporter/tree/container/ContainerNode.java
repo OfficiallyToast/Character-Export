@@ -46,6 +46,10 @@ public abstract class ContainerNode extends TreeValue {
 	public void onMinute(Client client) {
 	}
 
+	@Override
+	public void onCollectionItems(Client client, Map<Integer, Integer> items, boolean complete) {
+	}
+
 	/** One entry per item, in container order. Noted items count as the normal item, and placeholders have a quantity of 0. */
 	protected static JsonArray getItems(Client client, ItemContainer container) {
 		Map<Integer, Long> quantities = new LinkedHashMap<>();

@@ -5,7 +5,6 @@ import static com.dzwnk.exporter.tree.Tree.*;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 
@@ -79,7 +78,7 @@ public class CombatAchievements {
 				String boss = toBossKey(bossNames.getStringValue(task.getIntValue(TASK_BOSS_PARAM)));
 				bosses.computeIfAbsent(boss, key -> new LinkedHashMap<>())
 					.computeIfAbsent(TIERS[i], key -> new ArrayList<>())
-					.add(varpBit(toKey(name), TASK_VARPS[id / 32], id % 32));
+					.add(varpBit(JsonKey.fromName(name), TASK_VARPS[id / 32], id % 32));
 			}
 		}
 
@@ -96,15 +95,7 @@ public class CombatAchievements {
 
 	/** The game uses "None" for tasks that don't belong to a boss. */
 	private static String toBossKey(String name) {
-		String key = toKey(name);
+		String key = JsonKey.fromName(name);
 		return key.equals("none") ? "general" : key;
-	}
-
-	/** "Kree'arra" becomes "kreearra", and "Theatre of Blood: Hard Mode" becomes "theatre_of_blood_hard_mode". */
-	private static String toKey(String name) {
-		return name.toLowerCase(Locale.ROOT)
-			.replace("'", "")
-			.replaceAll("[^a-z0-9]+", "_")
-			.replaceAll("^_|_$", "");
 	}
 }

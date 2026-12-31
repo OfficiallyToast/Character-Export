@@ -1,6 +1,7 @@
 package com.dzwnk.exporter.tree.quest;
 
 import java.util.Locale;
+import java.util.Map;
 
 import com.dzwnk.exporter.tree.TreeValue;
 import com.google.gson.JsonPrimitive;
@@ -27,6 +28,10 @@ public class QuestNode extends TreeValue {
 	@Override
 	public void onMinute(Client client) {
 		update(client);
+	}
+
+	@Override
+	public void onCollectionItems(Client client, Map<Integer, Integer> items, boolean complete) {
 	}
 
 	@Override

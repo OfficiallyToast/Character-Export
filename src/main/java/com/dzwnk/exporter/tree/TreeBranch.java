@@ -1,6 +1,7 @@
 package com.dzwnk.exporter.tree;
 
 import java.util.LinkedHashMap;
+import java.util.Map;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -47,6 +48,11 @@ public class TreeBranch extends TreeElement {
 	@Override
 	public void onMinute(Client client) {
 		this.elements.values().forEach(element -> element.onMinute(client));
+	}
+
+	@Override
+	public void onCollectionItems(Client client, Map<Integer, Integer> items, boolean complete) {
+		this.elements.values().forEach(element -> element.onCollectionItems(client, items, complete));
 	}
 
 	@Override

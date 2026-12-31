@@ -1,5 +1,6 @@
 package com.dzwnk.exporter.tree.composite;
 
+import java.util.Map;
 import java.util.Set;
 
 import com.dzwnk.exporter.tree.TreeValue;
@@ -39,5 +40,9 @@ public abstract class CompositeNode extends TreeValue {
 
 	@Override
 	public void onMinute(Client client) {
+	}
+
+	@Override
+	public void onCollectionItems(Client client, Map<Integer, Integer> items, boolean complete) {
 	}
 }

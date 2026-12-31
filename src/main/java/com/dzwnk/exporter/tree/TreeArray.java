@@ -1,6 +1,7 @@
 package com.dzwnk.exporter.tree;
 
 import java.util.ArrayList;
+import java.util.Map;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -47,6 +48,11 @@ public class TreeArray extends TreeElement {
 	@Override
 	public void onMinute(Client client) {
 		this.elements.forEach(element -> element.onMinute(client));
+	}
+
+	@Override
+	public void onCollectionItems(Client client, Map<Integer, Integer> items, boolean complete) {
+		this.elements.forEach(element -> element.onCollectionItems(client, items, complete));
 	}
 
 	@Override

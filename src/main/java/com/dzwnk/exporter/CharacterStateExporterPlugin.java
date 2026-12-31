@@ -28,6 +28,7 @@ package com.dzwnk.exporter;
 import com.dzwnk.exporter.export.SnapshotStore;
 import com.dzwnk.exporter.tracker.Account;
 import com.dzwnk.exporter.tracker.Bosses;
+import com.dzwnk.exporter.tracker.CollectionLog;
 import com.dzwnk.exporter.tracker.CombatAchievements;
 import com.dzwnk.exporter.tracker.Diaries;
 import com.dzwnk.exporter.tracker.Farming;
@@ -45,6 +46,7 @@ import com.google.inject.Provides;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Map;
 import java.util.Optional;
 
 import lombok.Getter;
@@ -55,8 +57,10 @@ import net.runelite.api.Player;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.ItemContainerChanged;
+import net.runelite.api.events.ScriptPreFired;
 import net.runelite.api.events.StatChanged;
 import net.runelite.api.events.VarbitChanged;
+import net.runelite.api.events.WidgetLoaded;
 import net.runelite.api.gameval.VarPlayerID;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.config.RuneScapeProfileType;
@@ -84,6 +88,7 @@ public class CharacterStateExporterPlugin extends Plugin
 	private boolean hopping = false;
 	private int ticksSinceMinute = 0;
 	private SnapshotStore store;
+	private CollectionLogReader collectionLogReader;
 	/** Holds one folder per player. */
 	@Getter
 	private Filepath basePath;
@@ -127,6 +132,7 @@ public class CharacterStateExporterPlugin extends Plugin
 		datasets.clear();
 		datasets.add(new Dataset("account", playerName, this, store, Account.createTree()));
 		datasets.add(new Dataset("bosses", playerName, this, store, Bosses.createTree()));
+		datasets.add(new Dataset("collection_log", playerName, this, store, CollectionLog.createTree(client)));
 		datasets.add(new Dataset("combat_achievements", playerName, this, store, CombatAchievements.createTree(client)));
 		datasets.add(new Dataset("diaries", playerName, this, store, Diaries.createTree()));
 		datasets.add(new Dataset("farming", playerName, this, store, Farming.createTree()));
@@ -145,6 +151,7 @@ public class CharacterStateExporterPlugin extends Plugin
 		saveDatasets();
 		lastPlayer = Optional.empty();
 		hopping = false;
+		collectionLogReader.reset();
 	}
 
 	/** False for Leagues, Deadman, beta and other worlds with separate progress. */
@@ -186,6 +193,22 @@ public class CharacterStateExporterPlugin extends Plugin
 	}
 
 	@Subscribe
+	public synchronized void onWidgetLoaded(WidgetLoaded event) {
+		if (lastPlayer.isEmpty() || hopping) {
+			return;
+		}
+		collectionLogReader.onWidgetLoaded(event.getGroupId());
+	}
+
+	@Subscribe
+	public synchronized void onScriptPreFired(ScriptPreFired event) {
+		if (lastPlayer.isEmpty() || hopping) {
+			return;
+		}
+		collectionLogReader.onScriptPreFired(event);
+	}
+
+	@Subscribe
 	public synchronized void onGameTick(GameTick event) {
 		if (client.getGameState() != GameState.LOGGED_IN) {
 			return;
@@ -205,6 +228,12 @@ public class CharacterStateExporterPlugin extends Plugin
 			ticksSinceMinute = 0;
 			datasets.forEach(dataset -> dataset.onMinute());
 		}
+		collectionLogReader.onGameTick();
+		if (collectionLogReader.hasItems()) {
+			boolean complete = collectionLogReader.isComplete();
+			Map<Integer, Integer> items = collectionLogReader.takeItems();
+			datasets.forEach(dataset -> dataset.onCollectionItems(items, complete));
+		}
 		lazySaveDatasets();
 	}
 
@@ -222,6 +251,7 @@ public class CharacterStateExporterPlugin extends Plugin
 		switch (event.getGameState()) {
 			case HOPPING:
 				hopping = lastPlayer.isPresent();
+				collectionLogReader.reset();
 				break;
 			case CONNECTION_LOST:
 			case LOGIN_SCREEN:
@@ -236,6 +266,7 @@ public class CharacterStateExporterPlugin extends Plugin
 	protected void startUp() throws IOException {
 		basePath = getPluginDirectory();
 		store = new SnapshotStore(gson);
+		collectionLogReader = new CollectionLogReader(client);
 	}
 
 	// Shutdown runs on other threads, so this and the event handlers are synchronized

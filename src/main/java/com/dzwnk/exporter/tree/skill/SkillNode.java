@@ -1,5 +1,7 @@
 package com.dzwnk.exporter.tree.skill;
 
+import java.util.Map;
+
 import com.dzwnk.exporter.tree.TreeValue;
 import com.google.gson.JsonObject;
 
@@ -47,5 +49,9 @@ public class SkillNode extends TreeValue {
 
 	@Override
 	public void onMinute(Client client) {
+	}
+
+	@Override
+	public void onCollectionItems(Client client, Map<Integer, Integer> items, boolean complete) {
 	}
 }

@@ -2,6 +2,7 @@ package com.dzwnk.exporter;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 import com.dzwnk.exporter.export.SnapshotStore;
@@ -82,6 +83,12 @@ public class Dataset {
 	void onMinute() {
 		if (loaded) {
 			tree.onMinute(plugin.getClient());
+		}
+	}
+
+	void onCollectionItems(Map<Integer, Integer> items, boolean complete) {
+		if (loaded) {
+			tree.onCollectionItems(plugin.getClient(), items, complete);
 		}
 	}
 
