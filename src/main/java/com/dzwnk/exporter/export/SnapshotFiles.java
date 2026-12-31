@@ -26,7 +26,6 @@
 package com.dzwnk.exporter.export;
 
 import java.io.IOException;
-import java.nio.file.AccessDeniedException;
 import java.nio.file.StandardCopyOption;
 
 import net.runelite.client.util.Filepath;
@@ -42,29 +41,7 @@ final class SnapshotFiles
         try
         {
             temp.write(content);
-            for (int attempt = 0; ; attempt++)
-            {
-                try
-                {
-                    temp.moveTo(target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-                    return;
-                }
-                catch (AccessDeniedException locked)
-                {
-                    if (attempt >= 2)
-                    {
-                        throw locked;
-                    }
-                    try
-                    {
-                        Thread.sleep(25L << attempt);
-                    }
-                    catch (InterruptedException interrupted)
-                    {
-                        throw new IOException("Interrupted while publishing " + target, interrupted);
-                    }
-                }
-            }
+            temp.moveTo(target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
         }
         finally
         {
