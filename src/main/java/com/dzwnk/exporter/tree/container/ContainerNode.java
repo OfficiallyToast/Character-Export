@@ -11,6 +11,7 @@ import net.runelite.api.Client;
 import net.runelite.api.Item;
 import net.runelite.api.ItemComposition;
 import net.runelite.api.ItemContainer;
+import net.runelite.api.Skill;
 import net.runelite.api.gameval.ItemID;
 
 public abstract class ContainerNode extends TreeValue {
@@ -35,6 +36,10 @@ public abstract class ContainerNode extends TreeValue {
 
 	@Override
 	public void onVarpChange(Client client, int varp) {
+	}
+
+	@Override
+	public void onStatChange(Client client, Skill skill) {
 	}
 
 	/** One entry per item, in container order. Noted items count as the normal item, and placeholders have a quantity of 0. */

@@ -10,6 +10,7 @@ import com.google.gson.JsonElement;
 
 import lombok.Getter;
 import net.runelite.api.ItemContainer;
+import net.runelite.api.Skill;
 import net.runelite.client.util.Filepath;
 
 /** One exported file for one player. */
@@ -69,6 +70,12 @@ public class Dataset {
 	void onContainerChanged(int containerId, ItemContainer container) {
 		if (loaded) {
 			tree.onContainerChange(plugin.getClient(), containerId, container);
+		}
+	}
+
+	void onStatChanged(Skill skill) {
+		if (loaded) {
+			tree.onStatChange(plugin.getClient(), skill);
 		}
 	}
 

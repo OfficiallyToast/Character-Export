@@ -2,11 +2,13 @@ package com.dzwnk.exporter.tree;
 
 import com.dzwnk.exporter.tree.container.LiveContainerNode;
 import com.dzwnk.exporter.tree.container.ObservedContainerNode;
+import com.dzwnk.exporter.tree.skill.SkillNode;
 import com.dzwnk.exporter.tree.varbit.VarbitFlagNode;
 import com.dzwnk.exporter.tree.varbit.VarbitNumberNode;
 import com.dzwnk.exporter.tree.varp.VarpFlagNode;
 import com.dzwnk.exporter.tree.varp.VarpNumberNode;
 
+import net.runelite.api.Skill;
 import net.runelite.api.annotations.Varbit;
 import net.runelite.api.annotations.Varp;
 
@@ -41,6 +43,10 @@ public class Tree {
 
 	public static TreeEntry observedContainer(final String tag, final int containerId) {
 		return entry(tag, new ObservedContainerNode(containerId));
+	}
+
+	public static TreeEntry skill(final String tag, final Skill skill) {
+		return entry(tag, new SkillNode(skill));
 	}
 
 	public static TreeEntry array(final String tag, final TreeElement... elements) {

@@ -5,6 +5,7 @@ import com.dzwnk.exporter.tree.TreeValue;
 import lombok.Getter;
 import net.runelite.api.Client;
 import net.runelite.api.ItemContainer;
+import net.runelite.api.Skill;
 import net.runelite.api.annotations.Varbit;
 
 public abstract class VarbitNode extends TreeValue {
@@ -27,5 +28,9 @@ public abstract class VarbitNode extends TreeValue {
 
 	@Override
 	public void onContainerChange(Client client, int containerId, ItemContainer container) {
+	}
+
+	@Override
+	public void onStatChange(Client client, Skill skill) {
 	}
 }
