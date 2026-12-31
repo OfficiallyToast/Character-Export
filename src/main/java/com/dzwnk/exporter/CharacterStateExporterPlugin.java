@@ -28,6 +28,7 @@ package com.dzwnk.exporter;
 import com.dzwnk.exporter.export.SnapshotStore;
 import com.dzwnk.exporter.tracker.Account;
 import com.dzwnk.exporter.tracker.Bosses;
+import com.dzwnk.exporter.tracker.Diaries;
 import com.dzwnk.exporter.tracker.Farming;
 import com.dzwnk.exporter.tracker.Items;
 import com.dzwnk.exporter.tracker.PlayerOwnedHouse;
@@ -120,6 +121,7 @@ public class CharacterStateExporterPlugin extends Plugin
 		datasets.clear();
 		datasets.add(new Dataset("account", playerName, this, store, Account.createTree()));
 		datasets.add(new Dataset("bosses", playerName, this, store, Bosses.createTree()));
+		datasets.add(new Dataset("diaries", playerName, this, store, Diaries.createTree()));
 		datasets.add(new Dataset("farming", playerName, this, store, Farming.createTree()));
 		datasets.add(new Dataset("items", playerName, this, store, Items.createTree()));
 		datasets.add(new Dataset("player_owned_house", playerName, this, store, PlayerOwnedHouse.createTree()));
