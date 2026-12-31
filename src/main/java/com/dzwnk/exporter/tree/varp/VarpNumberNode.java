@@ -11,7 +11,6 @@ public class VarpNumberNode extends VarpNode {
 
 	@Override
 	public void update(Client client) {
-		if (varp == this.varp)
-			updateCache(new JsonPrimitive(client.getVarpValue(varp)));
+		updateCache(new JsonPrimitive(client.getVarpValue(varp)));
 	}
 }

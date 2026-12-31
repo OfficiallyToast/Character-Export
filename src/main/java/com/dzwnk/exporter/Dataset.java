@@ -3,40 +3,66 @@ package com.dzwnk.exporter;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
-import java.util.concurrent.Future;
+import java.util.concurrent.CompletableFuture;
 
+import com.dzwnk.exporter.export.SnapshotStore;
 import com.dzwnk.exporter.tree.TreeBranch;
 import com.google.gson.JsonElement;
 
 import lombok.Getter;
 
+/** One exported file for one player. */
 public class Dataset {
 	@Getter
-	private Path filePath;
+	private final Path filePath;
 	private final CharacterStateExporterPlugin plugin;
+	private final SnapshotStore store;
 	private final TreeBranch tree;
-	private boolean stale = true;
+	private boolean loaded = false;
+	private CompletableFuture<JsonElement> pendingLoad;
+	@Getter
+	private CompletableFuture<Boolean> lastWrite = CompletableFuture.completedFuture(true);
 	private Instant lastExport = Instant.MIN;
 
-	Dataset(String key, CharacterStateExporterPlugin plugin, TreeBranch tree) {
-		filePath = plugin.getBasePath().resolve(key);
+	Dataset(String key, String playerName, CharacterStateExporterPlugin plugin, SnapshotStore store, TreeBranch tree) {
+		filePath = plugin.getBasePath().resolve(playerName).resolve(key + ".json");
 		this.plugin = plugin;
+		this.store = store;
 		this.tree = tree;
 	}
 
+	/** Starts reading the file. Until finishLoading() has applied it, events are ignored and nothing is saved. */
+	void load() {
+		pendingLoad = store.read(filePath);
+	}
+
+	/** Applies the file once it has been read. Call on the client thread. */
+	void finishLoading() {
+		// After a failed read this stays unloaded, so the file isn't overwritten
+		if (loaded || !pendingLoad.isDone() || pendingLoad.isCompletedExceptionally()) {
+			return;
+		}
+		tree.loadJson(pendingLoad.join());
+		loaded = true;
+		update(); // Live values replace the loaded ones
+	}
+
 	void update() {
-		tree.update(plugin.getClient());
+		if (loaded) {
+			tree.update(plugin.getClient());
+		}
 	}
 
 	void onVarbitChanged(int varbit) {
-		tree.onVarbitChange(plugin.getClient(), varbit);
+		if (loaded) {
+			tree.onVarbitChange(plugin.getClient(), varbit);
+		}
 	}
 
 	void onVarpChanged(int varp) {
-		tree.onVarpChange(plugin.getClient(), varp);
+		if (loaded) {
+			tree.onVarpChange(plugin.getClient(), varp);
+		}
 	}
 
 	private boolean syncTimePassed() {
@@ -44,19 +70,23 @@ public class Dataset {
 		return lastExport.plus(interval).isBefore(Instant.now());
 	}
 
+	private boolean lastWriteFailed() {
+		return !lastWrite.getNow(true); // Assume success while it's still running
+	}
+
+	/** Saves if anything changed or the last write failed. Never reads the client, so it is safe after logout. */
 	void save() {
+		if (!loaded || !(tree.hasChanged() || lastWriteFailed())) {
+			return;
+		}
+		lastWrite = store.write(filePath, tree.toJson());
+		tree.clearChanged();
 		lastExport = Instant.now();
 	}
 
 	void lazySave() {
-		if (stale && syncTimePassed()) {
+		if (syncTimePassed()) {
 			save();
-			stale = false;
-			lastExport = Instant.now();
 		}
-	}
-
-	void load() {
-
 	}
 }

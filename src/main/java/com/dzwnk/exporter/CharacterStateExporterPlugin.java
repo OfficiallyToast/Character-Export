@@ -25,6 +25,7 @@
  */
 package com.dzwnk.exporter;
 
+import com.dzwnk.exporter.export.SnapshotStore;
 import com.dzwnk.exporter.tracker.Account;
 import com.dzwnk.exporter.tracker.Bosses;
 import com.dzwnk.exporter.tracker.Farming;
@@ -33,6 +34,7 @@ import com.dzwnk.exporter.tracker.Points;
 import com.dzwnk.exporter.tracker.Slayer;
 import com.dzwnk.exporter.tracker.Storage;
 import com.dzwnk.exporter.tracker.Unlocks;
+import com.google.gson.Gson;
 import com.google.inject.Inject;
 import com.google.inject.Provides;
 
@@ -43,12 +45,14 @@ import java.util.Optional;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.Client;
+import net.runelite.api.GameState;
 import net.runelite.api.Player;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.VarbitChanged;
 import net.runelite.client.RuneLite;
 import net.runelite.client.config.ConfigManager;
+import net.runelite.client.config.RuneScapeProfileType;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.events.ClientShutdown;
 import net.runelite.client.plugins.Plugin;
@@ -67,6 +71,12 @@ public class CharacterStateExporterPlugin extends Plugin
 
 	ArrayList<Dataset> datasets = new ArrayList<>();
 	Optional<String> lastPlayer = Optional.empty();
+	/** True from the start of a hop until the new world's first tick. Values are ignored, as it may be a special world. */
+	private boolean hopping = false;
+	private SnapshotStore store;
+
+	@Inject
+	private Gson gson;
 
 	@Getter
 	@Inject
@@ -101,37 +111,37 @@ public class CharacterStateExporterPlugin extends Plugin
 		});
 	}
 
-	private void loadDatasets() {
-		lastPlayer.ifPresent(player -> {
-			datasets.forEach(dataset -> {
-				dataset.load();
-			});
-		});
-	}
-
 	/** Builds new datasets each time, so nothing carries over from another account. */
 	private void onLogin(final String playerName) {
 		lastPlayer = Optional.of(playerName);
 		datasets.clear();
-		datasets.add(new Dataset("account", this, Account.createTree()));
-		datasets.add(new Dataset("bosses", this, Bosses.createTree()));
-		datasets.add(new Dataset("farming", this, Farming.createTree()));
-		datasets.add(new Dataset("player_owned_house", this, PlayerOwnedHouse.createTree()));
-		datasets.add(new Dataset("points", this, Points.createTree()));
-		datasets.add(new Dataset("slayer", this, Slayer.createTree()));
-		datasets.add(new Dataset("storage", this, Storage.createTree()));
-		datasets.add(new Dataset("unlocks", this, Unlocks.createTree()));
-		loadDatasets();
-		datasets.forEach(dataset -> dataset.update()); // Live values replace the loaded ones
+		datasets.add(new Dataset("account", playerName, this, store, Account.createTree()));
+		datasets.add(new Dataset("bosses", playerName, this, store, Bosses.createTree()));
+		datasets.add(new Dataset("farming", playerName, this, store, Farming.createTree()));
+		datasets.add(new Dataset("player_owned_house", playerName, this, store, PlayerOwnedHouse.createTree()));
+		datasets.add(new Dataset("points", playerName, this, store, Points.createTree()));
+		datasets.add(new Dataset("slayer", playerName, this, store, Slayer.createTree()));
+		datasets.add(new Dataset("storage", playerName, this, store, Storage.createTree()));
+		datasets.add(new Dataset("unlocks", playerName, this, store, Unlocks.createTree()));
+		datasets.forEach(dataset -> dataset.load());
 	}
 
 	private void onLogout() {
 		saveDatasets();
 		lastPlayer = Optional.empty();
+		hopping = false;
+	}
+
+	/** False for Leagues, Deadman, beta and other worlds with separate progress. */
+	private boolean isStandardWorld() {
+		return RuneScapeProfileType.getCurrent(client) == RuneScapeProfileType.STANDARD;
 	}
 
 	@Subscribe
-	public void onVarbitChanged(VarbitChanged event) {
+	public synchronized void onVarbitChanged(VarbitChanged event) {
+		if (lastPlayer.isEmpty() || hopping) {
+			return;
+		}
 		int varbit = event.getVarbitId();
 		if (varbit == -1) {
 			int varp = event.getVarpId();
@@ -142,20 +152,39 @@ public class CharacterStateExporterPlugin extends Plugin
 	}
 
 	@Subscribe
-	public void onGameTick(GameTick event) {
+	public synchronized void onGameTick(GameTick event) {
+		if (client.getGameState() != GameState.LOGGED_IN) {
+			return;
+		}
+		if (hopping) {
+			finishHop();
+		}
 		if (lastPlayer.isEmpty()) {
 			Player player = client.getLocalPlayer();
-			if (player == null || player.getName() == null) {
-				return; // Not ready yet, try again next tick
+			if (player == null || player.getName() == null || !isStandardWorld()) {
+				return; // Not ready yet or a special world, check again next tick
 			}
 			onLogin(player.getName());
 		}
+		datasets.forEach(dataset -> dataset.finishLoading());
 		lazySaveDatasets();
 	}
 
+	private void finishHop() {
+		if (isStandardWorld()) {
+			hopping = false;
+			datasets.forEach(dataset -> dataset.update()); // Catch up on events ignored during the hop
+		} else {
+			onLogout(); // Saves the values from before the hop
+		}
+	}
+
 	@Subscribe
-	public void onGameStateChanged(GameStateChanged event) {
+	public synchronized void onGameStateChanged(GameStateChanged event) {
 		switch (event.getGameState()) {
+			case HOPPING:
+				hopping = lastPlayer.isPresent();
+				break;
 			case CONNECTION_LOST:
 			case LOGIN_SCREEN:
 				onLogout();
@@ -166,12 +195,20 @@ public class CharacterStateExporterPlugin extends Plugin
 	}
 
 	@Override
-	protected void shutDown() {
+	protected void startUp() {
+		store = new SnapshotStore(gson);
+	}
+
+	// Shutdown runs on other threads, so this and the event handlers are synchronized
+	@Override
+	protected synchronized void shutDown() {
 		onLogout();
+		store.close();
 	}
 
 	@Subscribe
-	public void onClientShutdown(ClientShutdown event) {
+	public synchronized void onClientShutdown(ClientShutdown event) {
 		saveDatasets();
+		datasets.forEach(dataset -> event.waitFor(dataset.getLastWrite()));
 	}
 }
