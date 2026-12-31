@@ -25,9 +25,6 @@ public class ObservedContainerNode extends ContainerNode {
 	protected void readContainer(Client client, ItemContainer container) {
 		JsonArray items = getItems(client, container);
 		log.debug("Container {} updated with {} items", containerId, items.size());
-		if (items.size() == 0) {
-			return; // TODO: check in game if closing a container sends this. If not, empty ones can be saved
-		}
 		JsonObject observed = new JsonObject();
 		observed.addProperty("seen_at", Instant.now().toString());
 		observed.add("items", items);
