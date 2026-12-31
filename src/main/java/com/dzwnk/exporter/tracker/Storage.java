@@ -20,6 +20,7 @@ public class Storage {
 	public static TreeBranch createTree() {
 		return new TreeBranch(
 				varbitNumber("blast_furnace_coffer", VarbitID.BLAST_FURNACE_COFFER),
+				entry("potion_storage", new PotionStorageNode()),
 				branch("tool_leprechaun",
 						entry("rake", new SplitCountNode(VarbitID.FARMING_TOOLS_RAKE, VarbitID.FARMING_TOOLS_EXTRARAKES, 2)),
 						entry("seed_dibber", new SplitCountNode(VarbitID.FARMING_TOOLS_DIBBER, VarbitID.FARMING_TOOLS_EXTRADIBBERS, 2)),

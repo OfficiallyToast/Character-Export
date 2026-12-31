@@ -10,7 +10,7 @@ import net.runelite.api.Skill;
 
 public abstract class CompositeNode extends TreeValue {
 	private final Set<Integer> varbits;
-	private final Set<Integer> varps;
+	protected final Set<Integer> varps;
 
 	public CompositeNode(Set<Integer> varbits, Set<Integer> varps) {
 		this.varbits = varbits;
