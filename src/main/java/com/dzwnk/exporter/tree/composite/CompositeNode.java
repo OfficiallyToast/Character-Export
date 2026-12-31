@@ -18,16 +18,14 @@ public abstract class CompositeNode extends TreeValue {
 	@Override
 	public void onVarbitChange(Client client, int varbit) {
 		if (varbits.contains(varbit))
-			onChange(client);
+			update(client);
 	}
 
 	@Override
 	public void onVarpChange(Client client, int varp) {
 		if (varps.contains(varp))
-			onChange(client);
+			update(client);
 	}
-
-	public abstract void onChange(Client client);
 
 	@Override
 	public void onContainerChange() {

@@ -108,7 +108,7 @@ public class Storage {
 		}
 
 		@Override
-		public void onChange(Client client) {
+		public void update(Client client) {
 			updateCache(new JsonPrimitive(client.getVarbitValue(base) + client.getVarbitValue(extra) * multiplier));
 		}
 	}
@@ -124,7 +124,7 @@ public class Storage {
 		}
 
 		@Override
-		public void onChange(Client client) {
+		public void update(Client client) {
 			updateCache(new JsonPrimitive(client.getVarbitValue(VARB_BASE)
 					+ client.getVarbitValue(VARB_EXTRA) * 32
 					+ client.getVarbitValue(VARB_EXTRA_2) * 256));
@@ -142,7 +142,7 @@ public class Storage {
 		}
 
 		@Override
-		public void onChange(Client client) {
+		public void update(Client client) {
 			if (client.getVarbitValue(type) == 0) { // Empty slot
 				updateCache(JsonNull.INSTANCE);
 				return;

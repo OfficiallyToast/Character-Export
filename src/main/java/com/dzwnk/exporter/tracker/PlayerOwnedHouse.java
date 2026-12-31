@@ -73,7 +73,7 @@ public final class PlayerOwnedHouse {
 		}
 
 		@Override
-		public void onVarbitChange(Client client) {
+		public void update(Client client) {
 			updateCache(
 				GameDataWrapper.getVarbitValue(client, varbit)
 					.getIntegerFromEnum(ENUM_ID)

@@ -10,6 +10,8 @@ public abstract class TreeElement {
 	public abstract void loadJson(JsonElement element);
 	public abstract JsonElement toJson();
 
+	/** Re-reads the value from the client. Does nothing for elements that only learn their value from events. */
+	public abstract void update(Client client);
 	public abstract void onVarbitChange(Client client, final @Varbit int varbit);
 	public abstract void onVarpChange(Client client, final @Varp int varp);
 	public abstract void onContainerChange();

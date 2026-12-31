@@ -39,7 +39,7 @@ public class Account {
 		}
 
 		@Override
-		public void onVarbitChange(Client client) {
+		public void update(Client client) {
 			String name = NAMES.get(client.getVarbitValue(varbit));
 			updateCache(name == null ? JsonNull.INSTANCE : new JsonPrimitive(name));
 		}

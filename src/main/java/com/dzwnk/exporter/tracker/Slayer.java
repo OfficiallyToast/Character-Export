@@ -129,7 +129,7 @@ public class Slayer {
 		}
 
 		@Override
-		public void onVarbitChange(Client client) {
+		public void update(Client client) {
 			updateCache(GameDataWrapper.getSlayerMonsterName(GameDataWrapper.getVarbitValue(client, varbit)));
 		}
 	}
@@ -144,7 +144,7 @@ public class Slayer {
 		}
 
 		@Override
-		public void onChange(Client client) {
+		public void update(Client client) {
 			ChainInteger slayerMonsterID = GameDataWrapper.getVarpValue(client, VARP_TARGET);
 			if (!slayerMonsterID.valueEquals(SLAYER_TARGET_BOSS_ID)) {
 				updateCache(GameDataWrapper.getSlayerMonsterName(slayerMonsterID));
@@ -165,7 +165,7 @@ public class Slayer {
 		}
 
 		@Override
-		public void onChange(Client client) {
+		public void update(Client client) {
 			int original = client.getVarpValue(VARP_COUNT_ORIGINAL);
 			if (client.getVarbitValue(VARB_MODIFIER_ID) == 2) { // Magic value
 				int value = client.getVarbitValue(VARB_MODIFIER_VALUE);
@@ -200,7 +200,7 @@ public class Slayer {
         }
 
 		@Override
-		public void onVarbitChange(Client client) {
+		public void update(Client client) {
 			String name = NAMES.get(client.getVarbitValue(varbit));
 			updateCache(name == null ? JsonNull.INSTANCE : new JsonPrimitive(name));
 		}
@@ -212,7 +212,7 @@ public class Slayer {
         }
 
 		@Override
-		public void onVarpChange(Client client) {
+		public void update(Client client) {
 			updateCache(
 				GameDataWrapper.getVarpValue(client, varp)
 					.findFirstTableRowFromValue(DBTableID.SlayerArea.ID, DBTableID.SlayerArea.COL_AREA_ID, 0)

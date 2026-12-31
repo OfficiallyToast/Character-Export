@@ -122,6 +122,7 @@ public class CharacterStateExporterPlugin extends Plugin
 		datasets.add(new Dataset("storage", this, Storage.createTree()));
 		datasets.add(new Dataset("unlocks", this, Unlocks.createTree()));
 		loadDatasets();
+		datasets.forEach(dataset -> dataset.update()); // Live values replace the loaded ones
 	}
 
 	private void onLogout() {

@@ -19,6 +19,11 @@ public class TreeBranch extends TreeElement {
 	}
 
 	@Override
+	public void update(Client client) {
+		this.elements.values().forEach(element -> element.update(client));
+	}
+
+	@Override
 	public void onVarbitChange(Client client, int varbit) {
 		this.elements.values().forEach(element -> element.onVarbitChange(client, varbit));
 	}

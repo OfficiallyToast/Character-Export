@@ -27,6 +27,10 @@ public class Dataset {
 		this.tree = tree;
 	}
 
+	void update() {
+		tree.update(plugin.getClient());
+	}
+
 	void onVarbitChanged(int varbit) {
 		tree.onVarbitChange(plugin.getClient(), varbit);
 	}

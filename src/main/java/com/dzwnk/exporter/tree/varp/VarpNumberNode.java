@@ -10,7 +10,7 @@ public class VarpNumberNode extends VarpNode {
 	}
 
 	@Override
-	public void onVarpChange(Client client) {
+	public void update(Client client) {
 		if (varp == this.varp)
 			updateCache(new JsonPrimitive(client.getVarpValue(varp)));
 	}

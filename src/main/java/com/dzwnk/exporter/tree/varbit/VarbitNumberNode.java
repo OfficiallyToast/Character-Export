@@ -10,7 +10,7 @@ public class VarbitNumberNode extends VarbitNode {
 	}
 	
 	@Override
-	public void onVarbitChange(Client client) {
+	public void update(Client client) {
 		updateCache(new JsonPrimitive(client.getVarbitValue(varbit)));
 	}
 }

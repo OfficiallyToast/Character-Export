@@ -56,7 +56,7 @@ public class Farming {
 		}
 
 		@Override
-		public void onChange(Client client) {
+		public void update(Client client) {
 			int type = client.getVarbitValue(VARB_TYPE);
 			boolean complete = client.getVarbitValue(VARB_COMPLETE) > 0;
 			if (complete || type < 1 || type > CROPS.size()) {

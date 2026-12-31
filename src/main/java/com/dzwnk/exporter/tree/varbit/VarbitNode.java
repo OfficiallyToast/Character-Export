@@ -17,10 +17,8 @@ public abstract class VarbitNode extends TreeValue {
 	@Override
 	public void onVarbitChange(Client client, int varbit) {
 		if (varbit == this.varbit) 
-			onVarbitChange(client);
+			update(client);
 	}
-
-	public abstract void onVarbitChange(Client client);
 
 	@Override
 	public void onVarpChange(Client client, int varp) {
