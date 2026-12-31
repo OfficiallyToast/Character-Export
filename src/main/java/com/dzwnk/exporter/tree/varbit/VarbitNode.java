@@ -33,4 +33,8 @@ public abstract class VarbitNode extends TreeValue {
 	@Override
 	public void onStatChange(Client client, Skill skill) {
 	}
+
+	@Override
+	public void onMinute(Client client) {
+	}
 }

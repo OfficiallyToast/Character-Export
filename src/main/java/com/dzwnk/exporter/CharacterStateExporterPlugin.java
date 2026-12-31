@@ -33,6 +33,7 @@ import com.dzwnk.exporter.tracker.Farming;
 import com.dzwnk.exporter.tracker.Items;
 import com.dzwnk.exporter.tracker.PlayerOwnedHouse;
 import com.dzwnk.exporter.tracker.Points;
+import com.dzwnk.exporter.tracker.Quests;
 import com.dzwnk.exporter.tracker.Skills;
 import com.dzwnk.exporter.tracker.Slayer;
 import com.dzwnk.exporter.tracker.Storage;
@@ -55,6 +56,7 @@ import net.runelite.api.events.GameTick;
 import net.runelite.api.events.ItemContainerChanged;
 import net.runelite.api.events.StatChanged;
 import net.runelite.api.events.VarbitChanged;
+import net.runelite.api.gameval.VarPlayerID;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.config.RuneScapeProfileType;
 import net.runelite.client.eventbus.Subscribe;
@@ -73,11 +75,13 @@ import net.runelite.client.util.Filepath;
 public class CharacterStateExporterPlugin extends Plugin
 {
     static final String PLUGIN_VERSION = "1.0.0";
+	private static final int TICKS_PER_MINUTE = 100;
 
 	ArrayList<Dataset> datasets = new ArrayList<>();
 	Optional<String> lastPlayer = Optional.empty();
 	/** True from the start of a hop until the new world's first tick. Values are ignored, as it may be a special world. */
 	private boolean hopping = false;
+	private int ticksSinceMinute = 0;
 	private SnapshotStore store;
 	/** Holds one folder per player. */
 	@Getter
@@ -118,6 +122,7 @@ public class CharacterStateExporterPlugin extends Plugin
 	/** Builds new datasets each time, so nothing carries over from another account. */
 	private void onLogin(final String playerName) {
 		lastPlayer = Optional.of(playerName);
+		ticksSinceMinute = 0;
 		datasets.clear();
 		datasets.add(new Dataset("account", playerName, this, store, Account.createTree()));
 		datasets.add(new Dataset("bosses", playerName, this, store, Bosses.createTree()));
@@ -126,6 +131,7 @@ public class CharacterStateExporterPlugin extends Plugin
 		datasets.add(new Dataset("items", playerName, this, store, Items.createTree()));
 		datasets.add(new Dataset("player_owned_house", playerName, this, store, PlayerOwnedHouse.createTree()));
 		datasets.add(new Dataset("points", playerName, this, store, Points.createTree()));
+		datasets.add(new Dataset("quests", playerName, this, store, Quests.createTree()));
 		datasets.add(new Dataset("skills", playerName, this, store, Skills.createTree()));
 		datasets.add(new Dataset("slayer", playerName, this, store, Slayer.createTree()));
 		datasets.add(new Dataset("storage", playerName, this, store, Storage.createTree()));
@@ -152,6 +158,9 @@ public class CharacterStateExporterPlugin extends Plugin
 		int varbit = event.getVarbitId();
 		if (varbit == -1) {
 			int varp = event.getVarpId();
+			if (varp == VarPlayerID.QP) {
+				ticksSinceMinute = TICKS_PER_MINUTE; // A quest was finished, so run onMinute on the next tick
+			}
 			datasets.forEach(dataset -> dataset.onVarpChanged(varp));
 		} else {
 			datasets.forEach(dataset -> dataset.onVarbitChanged(varbit));
@@ -190,6 +199,10 @@ public class CharacterStateExporterPlugin extends Plugin
 			onLogin(player.getName());
 		}
 		datasets.forEach(dataset -> dataset.finishLoading());
+		if (++ticksSinceMinute >= TICKS_PER_MINUTE) {
+			ticksSinceMinute = 0;
+			datasets.forEach(dataset -> dataset.onMinute());
+		}
 		lazySaveDatasets();
 	}
 

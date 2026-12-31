@@ -36,4 +36,8 @@ public abstract class CompositeNode extends TreeValue {
 	@Override
 	public void onStatChange(Client client, Skill skill) {
 	}
+
+	@Override
+	public void onMinute(Client client) {
+	}
 }

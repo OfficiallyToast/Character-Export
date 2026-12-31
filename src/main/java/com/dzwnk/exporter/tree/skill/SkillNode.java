@@ -44,4 +44,8 @@ public class SkillNode extends TreeValue {
 	@Override
 	public void onContainerChange(Client client, int containerId, ItemContainer container) {
 	}
+
+	@Override
+	public void onMinute(Client client) {
+	}
 }

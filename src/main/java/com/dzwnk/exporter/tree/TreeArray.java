@@ -45,6 +45,11 @@ public class TreeArray extends TreeElement {
 	}
 
 	@Override
+	public void onMinute(Client client) {
+		this.elements.forEach(element -> element.onMinute(client));
+	}
+
+	@Override
 	public boolean hasChanged() {
 		return elements.stream().anyMatch(element -> element.hasChanged());
 	}

@@ -79,6 +79,12 @@ public class Dataset {
 		}
 	}
 
+	void onMinute() {
+		if (loaded) {
+			tree.onMinute(plugin.getClient());
+		}
+	}
+
 	private boolean syncTimePassed() {
 		Duration interval = plugin.getConfig().exportFrequency().getInterval();
 		return lastExport.plus(interval).isBefore(Instant.now());

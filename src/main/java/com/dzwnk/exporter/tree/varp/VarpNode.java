@@ -32,4 +32,8 @@ public abstract class VarpNode extends TreeValue {
 	@Override
 	public void onStatChange(Client client, Skill skill) {
 	}
+
+	@Override
+	public void onMinute(Client client) {
+	}
 }

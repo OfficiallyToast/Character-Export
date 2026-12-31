@@ -18,6 +18,8 @@ public abstract class TreeElement {
 	public abstract void onVarpChange(Client client, final @Varp int varp);
 	public abstract void onContainerChange(Client client, int containerId, ItemContainer container);
 	public abstract void onStatChange(Client client, Skill skill);
+	/** Called about once a minute, for values that have no event. Runs on a game tick, so client scripts are safe here. */
+	public abstract void onMinute(Client client);
 	public abstract boolean hasChanged();
 	public abstract void clearChanged();
 }
