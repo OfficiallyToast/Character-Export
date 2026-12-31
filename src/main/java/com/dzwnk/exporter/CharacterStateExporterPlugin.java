@@ -38,13 +38,12 @@ import com.google.inject.Provides;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.Optional;
 
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.Client;
-import net.runelite.api.GameState;
+import net.runelite.api.Player;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.VarbitChanged;
@@ -86,18 +85,6 @@ public class CharacterStateExporterPlugin extends Plugin
 		return RuneLite.RUNELITE_DIR.toPath().resolve("character-exporter");
 	}
 
-	@Override
-	protected void startUp() {
-		datasets.add(new Dataset("account", this, Account.createTree()));
-		datasets.add(new Dataset("bosses", this, Bosses.createTree()));
-		datasets.add(new Dataset("farming", this, Farming.createTree()));
-		datasets.add(new Dataset("player_owned_house", this, PlayerOwnedHouse.createTree()));
-		datasets.add(new Dataset("points", this, Points.createTree()));
-		datasets.add(new Dataset("slayer", this, Slayer.createTree()));
-		datasets.add(new Dataset("storage", this, Storage.createTree()));
-		datasets.add(new Dataset("unlocks", this, Unlocks.createTree()));
-	}
-
 	private void saveDatasets() {
 		lastPlayer.ifPresent(player -> {
 			datasets.forEach(dataset -> {
@@ -122,8 +109,18 @@ public class CharacterStateExporterPlugin extends Plugin
 		});
 	}
 
-	private void onLogin() {
-		lastPlayer = Optional.of(client.getLocalPlayer().getName());
+	/** Builds new datasets each time, so nothing carries over from another account. */
+	private void onLogin(final String playerName) {
+		lastPlayer = Optional.of(playerName);
+		datasets.clear();
+		datasets.add(new Dataset("account", this, Account.createTree()));
+		datasets.add(new Dataset("bosses", this, Bosses.createTree()));
+		datasets.add(new Dataset("farming", this, Farming.createTree()));
+		datasets.add(new Dataset("player_owned_house", this, PlayerOwnedHouse.createTree()));
+		datasets.add(new Dataset("points", this, Points.createTree()));
+		datasets.add(new Dataset("slayer", this, Slayer.createTree()));
+		datasets.add(new Dataset("storage", this, Storage.createTree()));
+		datasets.add(new Dataset("unlocks", this, Unlocks.createTree()));
 		loadDatasets();
 	}
 
@@ -145,26 +142,23 @@ public class CharacterStateExporterPlugin extends Plugin
 
 	@Subscribe
 	public void onGameTick(GameTick event) {
+		if (lastPlayer.isEmpty()) {
+			Player player = client.getLocalPlayer();
+			if (player == null || player.getName() == null) {
+				return; // Not ready yet, try again next tick
+			}
+			onLogin(player.getName());
+		}
 		lazySaveDatasets();
 	}
 
 	@Subscribe
 	public void onGameStateChanged(GameStateChanged event) {
-		GameState state = event.getGameState();
-		switch (state) {
+		switch (event.getGameState()) {
 			case CONNECTION_LOST:
 			case LOGIN_SCREEN:
 				onLogout();
 				break;
-			case LOGGED_IN:
-				onLogin();
-				break;
-			case LOADING:
-			case LOGGING_IN:
-			case LOGIN_SCREEN_AUTHENTICATOR:
-			case STARTING:
-			case UNKNOWN:
-			case HOPPING:
 			default:
 				break;
 		}
@@ -172,7 +166,7 @@ public class CharacterStateExporterPlugin extends Plugin
 
 	@Override
 	protected void shutDown() {
-		saveDatasets();
+		onLogout();
 	}
 
 	@Subscribe
