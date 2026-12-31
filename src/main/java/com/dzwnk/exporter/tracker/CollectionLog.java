@@ -7,6 +7,7 @@ import java.util.List;
 
 import com.dzwnk.exporter.tree.TreeBranch;
 import com.dzwnk.exporter.tree.TreeEntry;
+import com.dzwnk.exporter.tree.collection.CollectionCountNode;
 import com.dzwnk.exporter.tree.collection.CollectionPageNode;
 import com.dzwnk.exporter.tree.collection.CollectionSyncTimeNode;
 
@@ -28,8 +29,8 @@ public class CollectionLog {
 	/** Call on the client thread. */
 	public static TreeBranch createTree(Client client) {
 		return new TreeBranch(
-			varpNumber("obtained", VarPlayerID.COLLECTION_COUNT),
-			varpNumber("total", VarPlayerID.COLLECTION_COUNT_MAX),
+			entry("obtained", new CollectionCountNode(VarPlayerID.COLLECTION_COUNT)),
+			entry("total", new CollectionCountNode(VarPlayerID.COLLECTION_COUNT_MAX)),
 			entry("synced_at", new CollectionSyncTimeNode()),
 			tab(client, "bosses", BOSSES_ENUM),
 			tab(client, "raids", RAIDS_ENUM),

@@ -3,8 +3,13 @@ package com.dzwnk.exporter.tracker.diary;
 import static com.dzwnk.exporter.tracker.diary.DiaryTier.tier;
 import static com.dzwnk.exporter.tree.Tree.*;
 
-import com.dzwnk.exporter.tree.TreeBranch;
+import java.util.Set;
 
+import com.dzwnk.exporter.tree.TreeBranch;
+import com.dzwnk.exporter.tree.composite.CompositeNode;
+import com.google.gson.JsonPrimitive;
+
+import net.runelite.api.Client;
 import net.runelite.api.gameval.VarPlayerID;
 import net.runelite.api.gameval.VarbitID;
 
@@ -35,7 +40,7 @@ public class DesertDiary {
 				varpBit("make_combat_potion_in_desert", VarPlayerID.DESERT_ACHIEVEMENT_DIARY, 19),
 				varpBit("teleport_to_enakhras_temple", VarPlayerID.DESERT_ACHIEVEMENT_DIARY, 20),
 				varpBit("visit_genie", VarPlayerID.DESERT_ACHIEVEMENT_DIARY, 21),
-				varpBit("teleport_to_pollnivneach_with_tablet", VarPlayerID.DESERT_ACHIEVEMENT_DIARY, 22),
+				entry("teleport_to_pollnivneach", new PollnivneachTeleportNode()),
 				varpBit("chop_teak_near_uzer", VarPlayerID.DESERT_ACHIEVEMENT_DIARY, 23)
 			),
 			tier("hard", VarbitID.DESERT_DIARY_HARD_COMPLETE, VarbitID.DESERT_HARD_COUNT,
@@ -59,5 +64,24 @@ public class DesertDiary {
 				varpBit("restore_85_prayer_in_sophanem", VarPlayerID.DESERT_ACHIEVEMENT_DIARY2, 8)
 			)
 		);
+	}
+
+	/** Ironmen do this task with the house portal instead of a tablet, which the game stores separately. */
+	private static class PollnivneachTeleportNode extends CompositeNode {
+		private static final int TABLET_VARP = VarPlayerID.DESERT_ACHIEVEMENT_DIARY;
+		private static final int TABLET_BIT = 22;
+		private static final int PORTAL_VARP = VarPlayerID.DESERT_ACHIEVEMENT_DIARY2;
+		private static final int PORTAL_BIT = 9;
+
+		public PollnivneachTeleportNode() {
+			super(Set.of(), Set.of(TABLET_VARP, PORTAL_VARP));
+		}
+
+		@Override
+		public void update(Client client) {
+			boolean usedTablet = (client.getVarpValue(TABLET_VARP) >> TABLET_BIT & 1) == 1;
+			boolean usedPortal = (client.getVarpValue(PORTAL_VARP) >> PORTAL_BIT & 1) == 1;
+			updateCache(new JsonPrimitive(usedTablet || usedPortal));
+		}
 	}
 }

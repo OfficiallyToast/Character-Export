@@ -1,5 +1,7 @@
 package com.dzwnk.exporter.tree.container;
 
+import com.google.gson.JsonArray;
+
 import net.runelite.api.Client;
 import net.runelite.api.ItemContainer;
 
@@ -12,9 +14,11 @@ public class LiveContainerNode extends ContainerNode {
 	@Override
 	public void update(Client client) {
 		ItemContainer container = client.getItemContainer(containerId);
-		if (container != null) { // Null means unknown, not empty
-			readContainer(client, container);
+		if (container == null) {
+			updateCache(new JsonArray()); // The game doesn't send empty containers at login
+			return;
 		}
+		readContainer(client, container);
 	}
 
 	@Override
