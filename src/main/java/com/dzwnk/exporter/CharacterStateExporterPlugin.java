@@ -38,7 +38,7 @@ import com.google.gson.Gson;
 import com.google.inject.Inject;
 import com.google.inject.Provides;
 
-import java.nio.file.Path;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Optional;
 
@@ -50,13 +50,13 @@ import net.runelite.api.Player;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.VarbitChanged;
-import net.runelite.client.RuneLite;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.config.RuneScapeProfileType;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.events.ClientShutdown;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
+import net.runelite.client.util.Filepath;
 
 @Slf4j
 @PluginDescriptor(
@@ -74,6 +74,9 @@ public class CharacterStateExporterPlugin extends Plugin
 	/** True from the start of a hop until the new world's first tick. Values are ignored, as it may be a special world. */
 	private boolean hopping = false;
 	private SnapshotStore store;
+	/** Holds one folder per player. */
+	@Getter
+	private Filepath basePath;
 
 	@Inject
 	private Gson gson;
@@ -89,10 +92,6 @@ public class CharacterStateExporterPlugin extends Plugin
 	@Provides
 	CharacterStateExporterConfig provideConfig(ConfigManager configManager) {
 		return configManager.getConfig(CharacterStateExporterConfig.class);
-	}
-
-	public Path getBasePath() {
-		return RuneLite.RUNELITE_DIR.toPath().resolve("character-exporter");
 	}
 
 	private void saveDatasets() {
@@ -195,7 +194,8 @@ public class CharacterStateExporterPlugin extends Plugin
 	}
 
 	@Override
-	protected void startUp() {
+	protected void startUp() throws IOException {
+		basePath = getPluginDirectory();
 		store = new SnapshotStore(gson);
 	}
 

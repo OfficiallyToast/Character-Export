@@ -1,6 +1,5 @@
 package com.dzwnk.exporter;
 
-import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.concurrent.CompletableFuture;
@@ -10,11 +9,12 @@ import com.dzwnk.exporter.tree.TreeBranch;
 import com.google.gson.JsonElement;
 
 import lombok.Getter;
+import net.runelite.client.util.Filepath;
 
 /** One exported file for one player. */
 public class Dataset {
 	@Getter
-	private final Path filePath;
+	private final Filepath filePath;
 	private final CharacterStateExporterPlugin plugin;
 	private final SnapshotStore store;
 	private final TreeBranch tree;
@@ -25,7 +25,7 @@ public class Dataset {
 	private Instant lastExport = Instant.MIN;
 
 	Dataset(String key, String playerName, CharacterStateExporterPlugin plugin, SnapshotStore store, TreeBranch tree) {
-		filePath = plugin.getBasePath().resolve(playerName).resolve(key + ".json");
+		filePath = plugin.getBasePath().joinSegment(playerName).joinSegment(key + ".json");
 		this.plugin = plugin;
 		this.store = store;
 		this.tree = tree;

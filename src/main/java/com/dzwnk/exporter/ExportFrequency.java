@@ -7,7 +7,7 @@ import lombok.RequiredArgsConstructor;
 
 @RequiredArgsConstructor
 public enum ExportFrequency {
-	IMMEDIATE("ASAP", Duration.ofSeconds(10)),
+	FIVE_MINUTES("Every 5 minutes", Duration.ofMinutes(5)),
 	HOURLY("Every hour", Duration.ofHours(1)),
 	TWO_HOURS("Every 2 hours", Duration.ofHours(2)),
 	THREE_HOURS("Every 3 hours", Duration.ofHours(3));

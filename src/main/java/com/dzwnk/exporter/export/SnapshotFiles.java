@@ -27,25 +27,26 @@ package com.dzwnk.exporter.export;
 
 import java.io.IOException;
 import java.nio.file.AccessDeniedException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+
+import net.runelite.client.util.Filepath;
 
 final class SnapshotFiles
 {
     // Writer thread only. Never truncate a published snapshot, even on unsupported filesystems.
-    static void replace(Path target, String content) throws IOException
+    static void replace(Filepath target, String content) throws IOException
     {
-        Path dir = Files.createDirectories(target.getParent());
-        Path temp = Files.createTempFile(dir, ".export-", ".tmp");
+        Filepath dir = target.getParent();
+        dir.createDirectories();
+        Filepath temp = dir.createTempFile(".export-", ".tmp");
         try
         {
-            Files.writeString(temp, content);
+            temp.write(content);
             for (int attempt = 0; ; attempt++)
             {
                 try
                 {
-                    Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+                    temp.moveTo(target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
                     return;
                 }
                 catch (AccessDeniedException locked)
@@ -67,7 +68,7 @@ final class SnapshotFiles
         }
         finally
         {
-            Files.deleteIfExists(temp);
+            temp.deleteIfExists();
         }
     }
 }

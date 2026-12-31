@@ -2,10 +2,8 @@ package com.dzwnk.exporter.export;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.nio.charset.CharacterCodingException;
-import java.nio.file.Files;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.NoSuchFileException;
-import java.nio.file.Path;
 import java.time.Instant;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
@@ -20,6 +18,7 @@ import com.google.gson.JsonParseException;
 import com.google.gson.JsonPrimitive;
 
 import lombok.extern.slf4j.Slf4j;
+import net.runelite.client.util.Filepath;
 
 /** Reads and writes files on one background thread, so a read always sees the writes queued before it. */
 @Slf4j
@@ -36,12 +35,12 @@ public class SnapshotStore {
 	}
 
 	/** Gives JsonNull if there is no usable file. Fails if a file exists but couldn't be read. */
-	public CompletableFuture<JsonElement> read(final Path file) {
+	public CompletableFuture<JsonElement> read(final Filepath file) {
 		return CompletableFuture.supplyAsync(() -> readNow(file), executor);
 	}
 
 	/** Gives false if the write failed. The data must not be modified afterwards. */
-	public CompletableFuture<Boolean> write(final Path file, final JsonElement data) {
+	public CompletableFuture<Boolean> write(final Filepath file, final JsonElement data) {
 		JsonObject root = new JsonObject();
 		root.addProperty("version", VERSION);
 		root.addProperty("exported_at", Instant.now().toString());
@@ -54,9 +53,9 @@ public class SnapshotStore {
 		executor.shutdown();
 	}
 
-	private JsonElement readNow(final Path file) {
+	private JsonElement readNow(final Filepath file) {
 		try {
-			JsonElement root = gson.fromJson(Files.readString(file), JsonElement.class);
+			JsonElement root = gson.fromJson(readText(file), JsonElement.class);
 			if (root instanceof JsonObject) {
 				JsonObject obj = (JsonObject) root;
 				if (new JsonPrimitive(VERSION).equals(obj.get("version")) && obj.has("data")) {
@@ -66,7 +65,7 @@ public class SnapshotStore {
 			log.warn("Ignoring {}, it has a different format", file.getFileName());
 		} catch (NoSuchFileException e) {
 			log.debug("No saved {}", file.getFileName());
-		} catch (CharacterCodingException | JsonParseException e) {
+		} catch (JsonParseException e) {
 			log.warn("Ignoring {}, it isn't valid JSON", file.getFileName(), e);
 		} catch (IOException e) {
 			log.warn("Could not read {}, it won't be saved this session", file.getFileName(), e);
@@ -75,7 +74,14 @@ public class SnapshotStore {
 		return JsonNull.INSTANCE;
 	}
 
-	private boolean writeNow(final Path file, final JsonElement root) {
+	// Reads everything before parsing, because Gson reports read errors as invalid JSON
+	private static String readText(final Filepath file) throws IOException {
+		try (var in = file.openInputStream()) {
+			return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+		}
+	}
+
+	private boolean writeNow(final Filepath file, final JsonElement root) {
 		try {
 			SnapshotFiles.replace(file, gson.toJson(root));
 			return true;

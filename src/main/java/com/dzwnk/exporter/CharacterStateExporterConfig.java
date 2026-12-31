@@ -12,6 +12,6 @@ public interface CharacterStateExporterConfig extends Config {
 		description = "How often changes are saved. Unsaved changes are always saved when you log out."
 	)
 	default ExportFrequency exportFrequency() {
-		return ExportFrequency.IMMEDIATE;
+		return ExportFrequency.FIVE_MINUTES;
 	}
 }
