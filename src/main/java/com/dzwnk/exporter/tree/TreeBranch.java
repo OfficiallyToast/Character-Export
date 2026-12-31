@@ -6,6 +6,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
 import net.runelite.api.Client;
+import net.runelite.api.ItemContainer;
 
 // Produces no JsonElements of it's own, simply collates it's TreeElement children's into a map
 public class TreeBranch extends TreeElement {
@@ -33,8 +34,8 @@ public class TreeBranch extends TreeElement {
 	}
 
 	@Override
-	public void onContainerChange() {
-		this.elements.values().forEach(element -> element.onContainerChange());
+	public void onContainerChange(Client client, int containerId, ItemContainer container) {
+		this.elements.values().forEach(element -> element.onContainerChange(client, containerId, container));
 	}
 
 	@Override

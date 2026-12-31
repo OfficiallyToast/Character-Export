@@ -29,6 +29,7 @@ import com.dzwnk.exporter.export.SnapshotStore;
 import com.dzwnk.exporter.tracker.Account;
 import com.dzwnk.exporter.tracker.Bosses;
 import com.dzwnk.exporter.tracker.Farming;
+import com.dzwnk.exporter.tracker.Items;
 import com.dzwnk.exporter.tracker.PlayerOwnedHouse;
 import com.dzwnk.exporter.tracker.Points;
 import com.dzwnk.exporter.tracker.Slayer;
@@ -49,6 +50,7 @@ import net.runelite.api.GameState;
 import net.runelite.api.Player;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
+import net.runelite.api.events.ItemContainerChanged;
 import net.runelite.api.events.VarbitChanged;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.config.RuneScapeProfileType;
@@ -117,6 +119,7 @@ public class CharacterStateExporterPlugin extends Plugin
 		datasets.add(new Dataset("account", playerName, this, store, Account.createTree()));
 		datasets.add(new Dataset("bosses", playerName, this, store, Bosses.createTree()));
 		datasets.add(new Dataset("farming", playerName, this, store, Farming.createTree()));
+		datasets.add(new Dataset("items", playerName, this, store, Items.createTree()));
 		datasets.add(new Dataset("player_owned_house", playerName, this, store, PlayerOwnedHouse.createTree()));
 		datasets.add(new Dataset("points", playerName, this, store, Points.createTree()));
 		datasets.add(new Dataset("slayer", playerName, this, store, Slayer.createTree()));
@@ -148,6 +151,14 @@ public class CharacterStateExporterPlugin extends Plugin
 		} else {
 			datasets.forEach(dataset -> dataset.onVarbitChanged(varbit));
 		}
+	}
+
+	@Subscribe
+	public synchronized void onItemContainerChanged(ItemContainerChanged event) {
+		if (lastPlayer.isEmpty() || hopping || event.getItemContainer() == null) {
+			return;
+		}
+		datasets.forEach(dataset -> dataset.onContainerChanged(event.getContainerId(), event.getItemContainer()));
 	}
 
 	@Subscribe

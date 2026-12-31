@@ -5,6 +5,7 @@ import java.util.Set;
 import com.dzwnk.exporter.tree.TreeValue;
 
 import net.runelite.api.Client;
+import net.runelite.api.ItemContainer;
 
 public abstract class CompositeNode extends TreeValue {
 	private final Set<Integer> varbits;
@@ -28,6 +29,6 @@ public abstract class CompositeNode extends TreeValue {
 	}
 
 	@Override
-	public void onContainerChange() {
+	public void onContainerChange(Client client, int containerId, ItemContainer container) {
 	}
 }

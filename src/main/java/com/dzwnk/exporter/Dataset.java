@@ -9,6 +9,7 @@ import com.dzwnk.exporter.tree.TreeBranch;
 import com.google.gson.JsonElement;
 
 import lombok.Getter;
+import net.runelite.api.ItemContainer;
 import net.runelite.client.util.Filepath;
 
 /** One exported file for one player. */
@@ -62,6 +63,12 @@ public class Dataset {
 	void onVarpChanged(int varp) {
 		if (loaded) {
 			tree.onVarpChange(plugin.getClient(), varp);
+		}
+	}
+
+	void onContainerChanged(int containerId, ItemContainer container) {
+		if (loaded) {
+			tree.onContainerChange(plugin.getClient(), containerId, container);
 		}
 	}
 

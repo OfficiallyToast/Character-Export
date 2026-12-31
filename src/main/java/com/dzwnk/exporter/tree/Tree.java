@@ -1,5 +1,7 @@
 package com.dzwnk.exporter.tree;
 
+import com.dzwnk.exporter.tree.container.LiveContainerNode;
+import com.dzwnk.exporter.tree.container.ObservedContainerNode;
 import com.dzwnk.exporter.tree.varbit.VarbitFlagNode;
 import com.dzwnk.exporter.tree.varbit.VarbitNumberNode;
 import com.dzwnk.exporter.tree.varp.VarpFlagNode;
@@ -31,6 +33,14 @@ public class Tree {
 
 	public static TreeEntry varpNumber(final String tag, final @Varp int varp) {
 		return entry(tag, new VarpNumberNode(varp));
+	}
+
+	public static TreeEntry liveContainer(final String tag, final int containerId) {
+		return entry(tag, new LiveContainerNode(containerId));
+	}
+
+	public static TreeEntry observedContainer(final String tag, final int containerId) {
+		return entry(tag, new ObservedContainerNode(containerId));
 	}
 
 	public static TreeEntry array(final String tag, final TreeElement... elements) {
