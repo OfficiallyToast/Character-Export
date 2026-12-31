@@ -2,7 +2,6 @@ package com.dzwnk.exporter.tracker;
 
 import com.dzwnk.exporter.tree.TreeBranch;
 import com.dzwnk.exporter.tree.varbit.VarbitNode;
-import com.google.gson.JsonElement;
 
 import net.runelite.api.Client;
 import net.runelite.api.gameval.VarbitID;

@@ -6,7 +6,6 @@ import java.util.Map;
 
 import com.dzwnk.exporter.tree.TreeBranch;
 import com.dzwnk.exporter.tree.varbit.VarbitNode;
-import com.google.gson.JsonElement;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonPrimitive;
 

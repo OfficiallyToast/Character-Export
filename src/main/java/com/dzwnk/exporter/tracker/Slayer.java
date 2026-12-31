@@ -11,7 +11,6 @@ import com.dzwnk.exporter.tree.TreeBranch;
 import com.dzwnk.exporter.tree.composite.CompositeNode;
 import com.dzwnk.exporter.tree.varbit.VarbitNode;
 import com.dzwnk.exporter.tree.varp.VarpNode;
-import com.google.gson.JsonElement;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonPrimitive;
 

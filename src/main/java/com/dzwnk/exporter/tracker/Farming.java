@@ -7,7 +7,6 @@ import java.util.Set;
 
 import com.dzwnk.exporter.tree.TreeBranch;
 import com.dzwnk.exporter.tree.composite.CompositeNode;
-import com.google.gson.JsonElement;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonPrimitive;
 
