@@ -3,6 +3,7 @@ package com.dzwnk.exporter;
 import static org.junit.Assert.assertTrue;
 
 import java.io.IOException;
+import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -32,6 +33,8 @@ import net.runelite.api.events.GameTick;
 import net.runelite.api.events.ItemContainerChanged;
 import net.runelite.api.events.StatChanged;
 import net.runelite.api.events.VarbitChanged;
+import net.runelite.client.plugins.PluginDescriptor;
+import net.runelite.client.ui.ClientToolbar;
 
 /** Runs the whole plugin against a fake client. Files go to build/test-home, never to the real RuneLite folder. */
 public abstract class PluginTestBase {
@@ -42,6 +45,18 @@ public abstract class PluginTestBase {
 		System.setProperty("user.home", HOME.toString());
 	}
 
+	/** The real plugin, without adding its button to a RuneLite window. */
+	@PluginDescriptor(name = "Character Export", internalName = "character-export")
+	private static class TestPlugin extends CharacterStateExporterPlugin {
+		@Override
+		void addSidebarButton() {
+		}
+
+		@Override
+		void removeSidebarButton() {
+		}
+	}
+
 	private final Gson gson = new Gson();
 	FakeClient game;
 	CharacterStateExporterPlugin plugin;
@@ -49,15 +64,27 @@ public abstract class PluginTestBase {
 	@Before
 	public void startPlugin() throws IOException {
 		game = new FakeClient();
-		plugin = new CharacterStateExporterPlugin();
+		plugin = new TestPlugin();
 		Guice.createInjector(binder -> {
 			binder.bind(Gson.class).toInstance(gson);
 			binder.bind(Client.class).toInstance(game.client);
+			binder.bind(ClientToolbar.class).toInstance(createToolbar());
 			binder.bind(CharacterStateExporterConfig.class).toInstance(new CharacterStateExporterConfig() {});
 		}).injectMembers(plugin);
 		plugin.startUp();
 		assertTrue("Tests must not use the real RuneLite folder", folder().startsWith(HOME));
 		deleteFolder(folder());
+	}
+
+	/** Never used, but the plugin can't be created without one. */
+	private static ClientToolbar createToolbar() {
+		try {
+			Constructor<?> constructor = ClientToolbar.class.getDeclaredConstructors()[0];
+			constructor.setAccessible(true);
+			return (ClientToolbar) constructor.newInstance(null, null);
+		} catch (ReflectiveOperationException e) {
+			throw new AssertionError(e);
+		}
 	}
 
 	@After

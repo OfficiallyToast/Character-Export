@@ -46,8 +46,12 @@ import com.google.inject.Provides;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
+
+import javax.swing.SwingUtilities;
 
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
@@ -68,7 +72,10 @@ import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.events.ClientShutdown;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
+import net.runelite.client.ui.ClientToolbar;
+import net.runelite.client.ui.NavigationButton;
 import net.runelite.client.util.Filepath;
+import net.runelite.client.util.ImageUtil;
 
 @Slf4j
 @PluginDescriptor(
@@ -93,8 +100,14 @@ public class CharacterStateExporterPlugin extends Plugin
 	@Getter
 	private Filepath basePath;
 
+	ExporterPanel panel;
+	private NavigationButton sidebarButton;
+
 	@Inject
 	private Gson gson;
+
+	@Inject
+	private ClientToolbar clientToolbar;
 
 	@Getter
 	@Inject
@@ -145,6 +158,7 @@ public class CharacterStateExporterPlugin extends Plugin
 		datasets.add(new Dataset("storage", playerName, this, store, Storage.createTree()));
 		datasets.add(new Dataset("unlocks", playerName, this, store, Unlocks.createTree()));
 		datasets.forEach(dataset -> dataset.load());
+		SwingUtilities.invokeLater(() -> panel.onLogin(playerName));
 	}
 
 	private void onLogout() {
@@ -267,11 +281,28 @@ public class CharacterStateExporterPlugin extends Plugin
 		basePath = getPluginDirectory();
 		store = new SnapshotStore(gson);
 		collectionLogReader = new CollectionLogReader(client);
+		panel = new ExporterPanel();
+		addSidebarButton();
+	}
+
+	void addSidebarButton() {
+		sidebarButton = NavigationButton.builder()
+			.tooltip("Character Export")
+			.icon(ImageUtil.loadImageResource(CharacterStateExporterPlugin.class, "sidebar_icon.png"))
+			.priority(10)
+			.panel(panel)
+			.build();
+		clientToolbar.addNavigation(sidebarButton);
+	}
+
+	void removeSidebarButton() {
+		clientToolbar.removeNavigation(sidebarButton);
 	}
 
 	// Shutdown runs on other threads, so this and the event handlers are synchronized
 	@Override
 	protected synchronized void shutDown() {
+		removeSidebarButton();
 		onLogout();
 		store.close();
 	}

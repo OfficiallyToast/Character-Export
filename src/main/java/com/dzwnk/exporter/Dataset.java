@@ -17,6 +17,8 @@ import net.runelite.client.util.Filepath;
 /** One exported file for one player. */
 public class Dataset {
 	@Getter
+	private final String key;
+	@Getter
 	private final Filepath filePath;
 	private final CharacterStateExporterPlugin plugin;
 	private final SnapshotStore store;
@@ -28,6 +30,7 @@ public class Dataset {
 	private Instant lastExport = Instant.MIN;
 
 	Dataset(String key, String playerName, CharacterStateExporterPlugin plugin, SnapshotStore store, TreeBranch tree) {
+		this.key = key;
 		filePath = plugin.getBasePath().joinSegment(playerName).joinSegment(key + ".json");
 		this.plugin = plugin;
 		this.store = store;
