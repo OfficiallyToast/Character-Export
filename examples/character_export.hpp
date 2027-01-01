@@ -1,90 +1,115 @@
+// Reads Character Export files. Needs C++17 and the nlohmann/json header.
 #pragma once
-#include <vector>
-#include <string>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
-#include <iostream>
-#include <limits>
 #include <map>
-#include <set>
+#include <optional>
 #include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
 #include <nlohmann/json.hpp>
 
 namespace character_export {
+namespace fs = std::filesystem;
 using json = nlohmann::json;
-using Count = std::uint64_t;
 
-inline void require(bool valid)
+constexpr int VERSION = 2;
+
+inline std::vector<fs::path> exported_files(const fs::path& folder)
 {
-    if (!valid) throw std::invalid_argument("invalid snapshot");
+    std::vector<fs::path> files;
+    for (const auto& entry : fs::directory_iterator(folder))
+        if (entry.path().extension() == ".json")
+            files.push_back(entry.path());
+    return files;
 }
 
-inline Count number(const json& value)
+/// The folder of every exported account. The root is .runelite/plugin-data/character-export in the user's home.
+inline std::vector<fs::path> accounts(const fs::path& root)
 {
-    require(value.is_number_unsigned());
-    return value.get<Count>();
+    std::vector<fs::path> folders;
+    for (const auto& entry : fs::directory_iterator(root))
+        if (entry.is_directory() && !exported_files(entry.path()).empty())
+            folders.push_back(entry.path());
+    return folders;
 }
 
-struct Snapshot {
-    std::string captureId, capturedAt;
-    std::map<Count, Count> counts;
-    Count total;
+/// The data in one file, such as load(folder, "quests").at("dragon_slayer_ii").
+inline json load(const fs::path& folder, const std::string& name)
+{
+    std::ifstream file(folder / (name + ".json"));
+    if (!file)
+        throw std::runtime_error("could not open " + name + ".json");
+    const json document = json::parse(file);
+    if (document.at("version") != VERSION)
+        throw std::runtime_error(name + ".json has version " + document.at("version").dump()
+            + ", expected " + std::to_string(VERSION));
+    return document.at("data");
+}
+
+/// Empty means the plugin hasn't seen that place yet, so it isn't 0.
+using Count = std::optional<std::uint64_t>;
+
+struct ItemCount {
+    Count bank, inventory, equipment;
+
+    /// Empty if any place hasn't been seen.
+    Count total() const
+    {
+        if (!bank || !inventory || !equipment)
+            return std::nullopt;
+        return *bank + *inventory + *equipment;
+    }
 };
 
-inline std::vector<std::filesystem::path> accounts(const std::filesystem::path& root)
+inline Count count_in(const json& container, int item_id)
 {
-    std::vector<std::filesystem::path> found;
-    for (const auto& entry : std::filesystem::directory_iterator(root))
-        if (!entry.is_symlink() && entry.is_directory() && std::filesystem::is_regular_file(entry.path() / "manifest.json"))
-            found.push_back(entry.path());
-    return found;
+    if (container.is_null())
+        return std::nullopt;
+    const json& items = container.is_array() ? container : container.at("items"); // The bank also has a seen_at time
+    std::uint64_t count = 0;
+    for (const auto& item : items)
+        if (item.at("id") == item_id)
+            count += item.at("quantity").get<std::uint64_t>();
+    return count;
 }
 
-inline Snapshot snapshot(const std::filesystem::path& folder)
+/// How many the player has in each place.
+inline ItemCount count_item(const fs::path& folder, int item_id)
 {
-    const auto index = json::parse(std::ifstream(folder / "manifest.json"));
-    const auto data = json::parse(std::ifstream(folder / "holdings.json"));
-    require(number(index.at("schema_version")) == 1 && number(data.at("schema_version")) == 1);
-    require(index.at("file") == "holdings.json" && !data.contains("file"));
-    for (const auto key : {"login_id", "capture_id", "captured_at", "plugin_version"})
-    {
-        require(!data.at(key).get<std::string>().empty() && data.at(key) == index.at(key));
-    }
-    std::map<Count, Count> counts;
-    Count total = 0;
-    for (const auto key : {"bank", "inventory", "equipment"})
-    {
-        const auto& section = data.at("datasets").at(key);
-        require(section.at("status") == "observed" && section.at("items").is_array());
-        const auto& meta = index.at("datasets").at(key);
-        require(meta.at("status") == "observed" && !meta.contains("items"));
-        require(section.at("last_observed") == data.at("captured_at")
-            && meta.at("last_observed") == data.at("captured_at"));
-        std::set<Count> slots;
-        for (const auto& item : section.at("items"))
-        {
-            require(slots.insert(number(item.at("slot"))).second);
-            const auto id = number(item.at("id"));
-            const auto qty = number(item.at("quantity"));
-            const auto owned = number(item.at("owned_quantity"));
-            require(id && qty && owned == (item.value("placeholder", false) ? 0 : qty));
-            require(owned <= std::numeric_limits<Count>::max() - total);
-            total += owned;
-            if (owned) counts[id] += owned;
-        }
-    }
-    return {data.at("capture_id").get<std::string>(), data.at("captured_at").get<std::string>(), std::move(counts), total};
+    const json items = load(folder, "items");
+    return {
+        count_in(items.at("bank"), item_id),
+        count_in(items.at("inventory"), item_id),
+        count_in(items.at("equipment"), item_id),
+    };
 }
 
-// One poll per call. The caller owns the timer and any error reporting.
+/// Call poll() every few seconds to find out which files changed.
 class Watcher {
-    std::string last;
+    using Stamp = std::pair<fs::file_time_type, std::uintmax_t>;
+    fs::path folder;
+    std::map<std::string, Stamp> seen;
+
 public:
-    template<class Callback> void poll(const std::filesystem::path& folder, Callback notify)
+    explicit Watcher(fs::path folder) : folder(std::move(folder)) {}
+
+    /// Names of the files that are new or changed since the last call. The first call gives all of them.
+    std::vector<std::string> poll()
     {
-        auto current = snapshot(folder);
-        if (last != current.captureId) { notify(current); last = current.captureId; }
+        std::map<std::string, Stamp> current;
+        std::vector<std::string> changed;
+        for (const auto& file : exported_files(folder))
+            current[file.stem().string()] = {fs::last_write_time(file), fs::file_size(file)};
+        for (const auto& [name, stamp] : current) {
+            const auto previous = seen.find(name);
+            if (previous == seen.end() || previous->second != stamp)
+                changed.push_back(name);
+        }
+        seen = std::move(current);
+        return changed;
     }
 };
 }

@@ -1,85 +1,71 @@
-"""Local account SDK. Personal totals require a complete, matching item pair."""
+"""Reads Character Export files. Needs Python 3.9 or newer and no packages.
+
+Counts one item:  python character_export.py ACCOUNT_FOLDER ITEM_ID
+"""
 import json
-import time
+import sys
 from pathlib import Path
-from collections import Counter
 
-if __package__:
-    from .holdings import read_capture, totals
-else:
-    from holdings import read_capture, totals
-
-ROOT = Path.home() / ".runelite" / "character-exporter"
-FILES = ("character", "quests", "bank", "inventory", "equipment", "diaries",
-         "combat_achievements", "collection_log", "seed_vault", "manifest", "holdings")
+ROOT = Path.home() / ".runelite" / "plugin-data" / "character-export"
+VERSION = 2
+OWNED = ("bank", "inventory", "equipment")
 
 
 def accounts(root=ROOT):
-    return sorted(p.name for p in Path(root).iterdir() if p.is_dir() and not p.is_symlink()
-                  and any((p / (key + ".json")).is_file() for key in FILES))
+    """The folder of every exported account."""
+    return sorted(folder for folder in Path(root).iterdir() if folder.is_dir() and any(folder.glob("*.json")))
 
 
-class Character:
-    def __init__(self, account, root=ROOT):
-        if account not in accounts(root):
-            raise ValueError("Choose a listed account")
-        self.folder = Path(root) / account
-
-    def read(self, key):
-        if key not in FILES:
-            raise ValueError("Unknown dataset")
-        path = self.folder / (key + ".json")
-        if path.is_symlink() or not path.is_file() or path.stat().st_size > 8_388_608:
-            raise ValueError("Missing or unsupported file")
-        data = json.loads(path.read_text(encoding="utf-8"))
-        if not isinstance(data, dict) or not data.get("captured_at" if key in ("manifest", "holdings") else "exported_at"):
-            raise ValueError("Missing observation time")
-        return data
-
-    def bank_count(self, item):
-        bank = self.read("bank")
-        if bank.get("kind") != "bank" or not isinstance(bank.get("items"), list):
-            raise ValueError("Expected a bank export")
-        rows = [r for r in bank["items"] if r.get("id") == item or
-                (isinstance(item, str) and r["name"].casefold() == item.casefold())]
-        if any("owned_quantity" not in r and "placeholder" not in r and r["quantity"] == 1 for r in rows):
-            raise ValueError("Legacy singleton may be a placeholder")
-        return bank["exported_at"], sum(r.get("owned_quantity", r["quantity"])
-                                       for r in rows if not r.get("placeholder"))
-
-    def level(self, skill):
-        data = self.read("character")
-        return data["exported_at"], data["stats"][skill]["real_level"]
-
-    def completed(self):
-        data = self.read("quests")
-        return data["exported_at"], [r["name"] for r in data["quests"] if r["state"] == "FINISHED"]
-
-    def snapshot(self):
-        data = read_capture(self.folder)
-        return data["captured_at"], totals(data)
-
-    def watch(self, seconds=1):
-        """Yield changed filenames, including removals, until the caller stops iterating."""
-        if seconds < 0.1:
-            raise ValueError("Minimum poll interval is 0.1 seconds")
-        prior = {}
-        while True:
-            current = {}
-            for key in FILES:
-                try:
-                    f = (self.folder / (key + ".json")).stat()
-                    current[key] = (f.st_ino, f.st_mtime_ns, f.st_size)
-                except FileNotFoundError:
-                    pass
-            changes = {k for k in FILES if prior.get(k) != current.get(k)}
-            prior = current
-            if changes:
-                yield changes
-            time.sleep(seconds)
+def load(folder, name):
+    """The data in one file, such as load(folder, "quests")["dragon_slayer_ii"]."""
+    document = json.loads((Path(folder) / f"{name}.json").read_text(encoding="utf-8"))
+    if document["version"] != VERSION:
+        raise ValueError(f"{name}.json has version {document['version']}, expected {VERSION}")
+    return document["data"]
 
 
-def difference(previous, current):
-    """Signed net changes in two complete captures from the same account."""
-    old, new = Counter(previous), Counter(current)
-    return {i: new[i] - old[i] for i in old.keys() | new.keys() if new[i] != old[i]}
+def count_item(folder, item_id):
+    """How many the player has in each place. None means the plugin hasn't seen that place yet, so it isn't 0."""
+    items = load(folder, "items")
+    counts = {}
+    for place in OWNED:
+        container = items[place]
+        if isinstance(container, dict):
+            container = container["items"]  # The bank also has a seen_at time
+        counts[place] = None if container is None else sum(
+            item["quantity"] for item in container if item["id"] == item_id)
+    return counts
+
+
+class Watcher:
+    """Call poll() every few seconds to find out which files changed."""
+
+    def __init__(self, folder):
+        self.folder = Path(folder)
+        self.seen = {}
+
+    def poll(self):
+        """Names of the files that are new or changed since the last call. The first call gives all of them."""
+        current = {}
+        for file in self.folder.glob("*.json"):
+            stat = file.stat()
+            current[file.stem] = (stat.st_mtime_ns, stat.st_size)
+        changed = sorted(name for name, stamp in current.items() if self.seen.get(name) != stamp)
+        self.seen = current
+        return changed
+
+
+def main():
+    if len(sys.argv) != 3:
+        sys.exit("Usage: python character_export.py ACCOUNT_FOLDER ITEM_ID")
+    try:
+        counts = count_item(sys.argv[1], int(sys.argv[2]))
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        sys.exit(f"Could not count the item: {error}")
+    counts["total"] = None if None in counts.values() else sum(counts.values())
+    for place, count in counts.items():
+        print(place, "unknown" if count is None else count)
+
+
+if __name__ == "__main__":
+    main()

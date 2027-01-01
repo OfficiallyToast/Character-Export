@@ -1,0 +1,14 @@
+{
+  "version": 2,
+  "exported_at": "2026-12-26T17:30:00Z",
+  "data": {
+    "inventory": [
+      { "id": 995, "name": "Coins", "quantity": 25 }
+    ],
+    "equipment": [],
+    "bank": null,
+    "seed_vault": null,
+    "looting_bag": null,
+    "group_storage": null
+  }
+}

@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Items · Character Export</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f3eb;color:#193e35;font:16px/1.55 system-ui,sans-serif}
+main{max-width:1050px;margin:auto;padding:30px 5% 60px}
+header,.bar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+header{border-bottom:1px solid #bfcabf;padding-bottom:18px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700}
+.brand svg{background:#184c40;border-radius:9px;padding:7px}
+small,footer{color:#496256;font-size:14px}
+h1{font:normal clamp(38px,6vw,58px)/1.1 Georgia,serif;letter-spacing:-.04em;margin:34px 0 7px}
+h2{font:normal 28px Georgia,serif;margin:0}
+button,input{border:1px solid #acbab0;border-radius:7px;background:#fffefa;color:inherit;padding:10px 13px;font:inherit;max-width:100%}
+button{cursor:pointer}
+button{background:#164c3e;color:white;font-weight:600;border-color:#164c3e}
+button:hover{background:#216550}
+:focus-visible{outline:3px solid #a95617;outline-offset:3px}
+#source{margin-bottom:26px;overflow-wrap:anywhere}
+#cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:22px 0}
+article{padding:18px;border-radius:10px;border:1px solid #d5dacf;background:#fffefa}
+article strong{font:normal 36px Georgia,serif;display:block;margin-top:15px}
+article.partial{background:#fbf0da}
+article small{display:block;font-size:13px}
+#problem{color:#912e21}
+#problem:empty{display:none}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+td,th{padding:12px;text-align:left;border-bottom:1px solid #d2d8ce;overflow-wrap:anywhere}
+th{color:#4b6659;font-size:13px}
+td:last-child,th:last-child{text-align:right;white-space:nowrap}
+td small{display:block}
+#tools{margin:32px 0 12px}
+#list{max-height:440px;overflow:auto}
+thead{position:sticky;top:0;background:#f5f3eb}
+footer{margin-top:26px}
+@media(max-width:690px){#cards{grid-template-columns:1fr;gap:8px}article{padding:12px 16px}article strong{font-size:24px;margin:4px 0}td,th{padding:8px 4px;font-size:13px}td small{font-size:12px}input{width:100%}main{padding-top:14px}}
+</style>
+<main>
+<header><div class="brand"><svg aria-hidden="true" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#ffe3a4" stroke-width="1.6"><path d="m12 2 10 5-10 5L2 7Z M2 12l10 5 10-5 M2 17l10 5 10-5"/></svg>Character Export</div><small>Offline viewer</small></header>
+<h1>Items</h1>
+<div class="bar">
+<div id="source"></div>
+<button id="open">Open items.json</button>
+<input hidden type="file" id="file" accept=".json,application/json">
+</div>
+<p id="problem" role="alert"></p>
+<section id="cards" aria-label="Containers"></section>
+<div class="bar" id="tools"><h2>All items</h2><input type="search" id="search" aria-label="Search items" placeholder="Search name or ID"></div>
+<div id="list"><table>
+<thead><tr><th>Item</th><th>Place</th><th>Quantity</th></tr></thead>
+<tbody id="rows"></tbody></table></div>
+<footer>The file stays in this tab. Nothing is uploaded or saved. Open it again to see later changes.</footer>
+</main>
+<script>
+'use strict';
+const VERSION = 2;
+const PLACES = {
+  inventory: 'Inventory',
+  equipment: 'Equipment',
+  bank: 'Bank',
+  seed_vault: 'Seed vault',
+  looting_bag: 'Looting bag',
+  group_storage: 'Group storage',
+};
+const EXAMPLE = {
+  version: VERSION,
+  exported_at: '2026-12-26T17:30:00Z',
+  data: {
+    inventory: [{id: 995, name: 'Coins', quantity: 200}, {id: 379, name: 'Lobster', quantity: 1}],
+    equipment: [{id: 1289, name: 'Rune sword', quantity: 1}],
+    bank: {
+      seen_at: '2026-12-26T17:08:00Z',
+      items: [
+        {id: 995, name: 'Coins', quantity: 1250400},
+        {id: 1289, name: 'Rune sword', quantity: 0},
+        {id: 444, name: 'Gold ore', quantity: 436},
+      ],
+    },
+    seed_vault: null,
+    looting_bag: null,
+    group_storage: null,
+  },
+};
+
+const byId = id => document.getElementById(id);
+let rows = [];
+
+function element(tag, text) {
+  const created = document.createElement(tag);
+  created.textContent = text;
+  return created;
+}
+
+function formatDate(value) {
+  return new Date(value).toLocaleString();
+}
+
+/** Gives one entry per place. Its items are null if the plugin hasn't seen that place yet. */
+function readPlaces(file) {
+  if (file?.version !== VERSION || !file.data) {
+    throw Error('This needs a version ' + VERSION + ' file from Character Export.');
+  }
+  return Object.entries(PLACES).map(([key, label]) => {
+    const container = file.data[key];
+    if (container === undefined) {
+      throw Error('Choose items.json. This file has no ' + label.toLowerCase() + '.');
+    }
+    if (container === null) {
+      return {label, items: null};
+    }
+    const items = Array.isArray(container) ? container : container.items;
+    if (!Array.isArray(items)) {
+      throw Error('The ' + label.toLowerCase() + ' could not be read.');
+    }
+    return {label, items, seenAt: container.seen_at ?? file.exported_at};
+  });
+}
+
+function createCard({label, items, seenAt}) {
+  const card = element('article', '');
+  card.append(element('b', label));
+  if (items === null) {
+    card.className = 'partial';
+    card.append(element('strong', '—'), element('small', 'Not opened yet'));
+  } else {
+    const owned = items.filter(item => item.quantity > 0).length;
+    card.append(element('strong', owned.toLocaleString()), element('small', 'Different items'),
+      element('small', 'Seen ' + formatDate(seenAt)));
+  }
+  return card;
+}
+
+function createRow({place, item}) {
+  const row = element('tr', '');
+  const name = element('td', item.name);
+  name.append(element('small', 'ID ' + item.id));
+  row.append(name, element('td', place),
+    element('td', item.quantity === 0 ? 'Placeholder' : item.quantity.toLocaleString()));
+  return row;
+}
+
+function showRows() {
+  const query = byId('search').value.trim().toLowerCase();
+  const matching = rows.filter(({item}) => item.name.toLowerCase().includes(query) || String(item.id).includes(query));
+  byId('rows').replaceChildren(...matching.map(createRow));
+}
+
+function show(file, source) {
+  const places = readPlaces(file); // Fails before anything on the page changes
+  rows = places.flatMap(({label, items}) => (items ?? []).map(item => ({place: label, item})));
+  byId('source').textContent = source + ' · Saved ' + formatDate(file.exported_at);
+  byId('problem').textContent = '';
+  byId('cards').replaceChildren(...places.map(createCard));
+  byId('search').value = '';
+  showRows();
+}
+
+byId('search').oninput = showRows;
+byId('open').onclick = () => byId('file').click();
+byId('file').onchange = async () => {
+  const file = byId('file').files[0];
+  if (!file) {
+    return;
+  }
+  try {
+    show(JSON.parse(await file.text()), file.name);
+  } catch (error) {
+    byId('problem').textContent = error instanceof SyntaxError ? 'This is not a valid JSON file.' : error.message;
+  } finally {
+    byId('file').value = ''; // So the same file can be opened again
+  }
+};
+show(EXAMPLE, 'Made-up example');
+</script>
+</html>

@@ -1,0 +1,32 @@
+{
+  "version": 2,
+  "exported_at": "2026-12-26T17:30:00Z",
+  "data": {
+    "inventory": [
+      { "id": 995, "name": "Coins", "quantity": 200 },
+      { "id": 379, "name": "Lobster", "quantity": 1 }
+    ],
+    "equipment": [
+      { "id": 1289, "name": "Rune sword", "quantity": 1 }
+    ],
+    "bank": {
+      "seen_at": "2026-12-26T17:08:00Z",
+      "items": [
+        { "id": 995, "name": "Coins", "quantity": 400 },
+        { "id": 1289, "name": "Rune sword", "quantity": 0 },
+        { "id": 444, "name": "Gold ore", "quantity": 436 }
+      ]
+    },
+    "seed_vault": {
+      "seen_at": "2026-12-25T09:00:00Z",
+      "items": [
+        { "id": 5304, "name": "Torstol seed", "quantity": 3 }
+      ]
+    },
+    "looting_bag": {
+      "seen_at": "2026-12-26T16:45:00Z",
+      "items": []
+    },
+    "group_storage": null
+  }
+}

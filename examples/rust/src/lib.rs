@@ -1,97 +1,131 @@
+//! Reads Character Export files.
 use serde_json::Value;
-use std::{collections::{HashMap, HashSet}, fs, path::{Path, PathBuf}};
+use std::collections::BTreeMap;
+use std::error::Error;
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
-fn read(folder: &Path, file: &str) -> Option<Value> {
-    let bytes = fs::read(folder.join(file)).ok()?;
-    serde_json::from_slice(&bytes).ok()
+const VERSION: u64 = 2;
+
+fn exported_files(folder: &Path) -> io::Result<Vec<PathBuf>> {
+    let mut files = Vec::new();
+    for entry in fs::read_dir(folder)? {
+        let path = entry?.path();
+        if path.extension().is_some_and(|extension| extension == "json") {
+            files.push(path);
+        }
+    }
+    Ok(files)
 }
 
-pub struct Snapshot {
-    pub id: String,
-    pub captured_at: String,
-    pub counts: HashMap<u64, u64>,
-    pub total: u64,
-}
-
-pub fn accounts(root: &Path) -> std::io::Result<Vec<PathBuf>> {
-    let mut found = Vec::new();
+/// The folder of every exported account. The root is `.runelite/plugin-data/character-export` in the user's home.
+pub fn accounts(root: &Path) -> io::Result<Vec<PathBuf>> {
+    let mut folders = Vec::new();
     for entry in fs::read_dir(root)? {
-        let entry = entry?;
-        if entry.file_type()?.is_dir() && entry.path().join("manifest.json").is_file() {
-            found.push(entry.path());
+        let path = entry?.path();
+        if path.is_dir() && !exported_files(&path)?.is_empty() {
+            folders.push(path);
         }
     }
-    Ok(found)
+    folders.sort();
+    Ok(folders)
 }
 
-#[derive(Default)]
-pub struct Watcher(Option<String>);
+/// The data in one file, such as `load(folder, "quests")?["dragon_slayer_ii"]`.
+pub fn load(folder: &Path, name: &str) -> Result<Value, Box<dyn Error>> {
+    let text = fs::read_to_string(folder.join(format!("{name}.json")))?;
+    let mut document: Value = serde_json::from_str(&text)?;
+    if document["version"] != VERSION {
+        return Err(format!("{name}.json has version {}, expected {VERSION}", document["version"]).into());
+    }
+    Ok(document["data"].take())
+}
+
+/// How many the player has in each place. `None` means the plugin hasn't seen that place yet, so it isn't 0.
+pub struct ItemCount {
+    pub bank: Option<u64>,
+    pub inventory: Option<u64>,
+    pub equipment: Option<u64>,
+}
+
+impl ItemCount {
+    /// `None` if any place hasn't been seen.
+    pub fn total(&self) -> Option<u64> {
+        Some(self.bank? + self.inventory? + self.equipment?)
+    }
+}
+
+pub fn count_item(folder: &Path, item_id: u64) -> Result<ItemCount, Box<dyn Error>> {
+    let items = load(folder, "items")?;
+    Ok(ItemCount {
+        bank: count_in(&items, "bank", item_id)?,
+        inventory: count_in(&items, "inventory", item_id)?,
+        equipment: count_in(&items, "equipment", item_id)?,
+    })
+}
+
+fn count_in(items: &Value, place: &str, item_id: u64) -> Result<Option<u64>, Box<dyn Error>> {
+    let container = items.get(place).ok_or_else(|| format!("items.json has no {place}"))?;
+    if container.is_null() {
+        return Ok(None);
+    }
+    // The bank also has a seen_at time
+    let list = container
+        .as_array()
+        .or_else(|| container["items"].as_array())
+        .ok_or_else(|| format!("{place} has no items"))?;
+    let mut count = 0;
+    for item in list {
+        if item["id"].as_u64() == Some(item_id) {
+            count += item["quantity"].as_u64().ok_or("an item has no quantity")?;
+        }
+    }
+    Ok(Some(count))
+}
+
+/// Call `poll()` every few seconds to find out which files changed.
+pub struct Watcher {
+    folder: PathBuf,
+    seen: BTreeMap<String, (SystemTime, u64)>,
+}
+
 impl Watcher {
-    pub fn poll(&mut self, folder: &Path) -> Result<Option<Snapshot>, &'static str> {
-        let current = snapshot(folder).ok_or("unavailable capture")?;
-        if self.0.as_ref() == Some(&current.id) { return Ok(None); }
-        self.0 = Some(current.id.clone());
-        Ok(Some(current))
+    pub fn new(folder: &Path) -> Self {
+        Watcher { folder: folder.to_owned(), seen: BTreeMap::new() }
+    }
+
+    /// Names of the files that are new or changed since the last call. The first call gives all of them.
+    pub fn poll(&mut self) -> io::Result<Vec<String>> {
+        let mut current = BTreeMap::new();
+        for file in exported_files(&self.folder)? {
+            let metadata = fs::metadata(&file)?;
+            let name = file.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+            current.insert(name, (metadata.modified()?, metadata.len()));
+        }
+        let changed = current
+            .iter()
+            .filter(|(name, stamp)| self.seen.get(*name) != Some(*stamp))
+            .map(|(name, _)| name.clone())
+            .collect();
+        self.seen = current;
+        Ok(changed)
     }
 }
 
-pub fn snapshot(folder: &Path) -> Option<Snapshot> {
-    let index = read(folder, "manifest.json")?;
-    let data = read(folder, "holdings.json")?;
-    if index["schema_version"] != 1 || data["schema_version"] != 1 {
-        return None;
-    }
-    if index["file"] != "holdings.json" || data.get("file").is_some() {
-        return None;
-    }
-    for key in ["login_id", "capture_id", "captured_at", "plugin_version"] {
-        if data[key].as_str()?.is_empty() || index[key] != data[key] {
-            return None;
-        }
-    }
-    let mut counts = HashMap::new();
-    for key in ["bank", "inventory", "equipment"] {
-        let section = &data["datasets"][key];
-        if section["status"] != "observed" || index["datasets"][key]["status"] != "observed" {
-            return None;
-        }
-        let meta = &index["datasets"][key];
-        if meta.get("items").is_some() || meta["last_observed"] != data["captured_at"]
-            || section["last_observed"] != data["captured_at"] {
-            return None;
-        }
-        let mut slots = HashSet::new();
-        for item in section["items"].as_array()? {
-            let id = item["id"].as_u64()?;
-            let qty = item["quantity"].as_u64()?;
-            let owned = item["owned_quantity"].as_u64()?;
-            let placeholder = match item.get("placeholder") {
-                Some(flag) => flag.as_bool()?,
-                None => false,
-            };
-            if !slots.insert(item["slot"].as_u64()?) || qty == 0 || id == 0
-                || owned != (if placeholder { 0 } else { qty }) {
-                return None;
-            }
-            if owned > 0 {
-                let count = counts.entry(id).or_insert(0u64);
-                *count = count.checked_add(owned)?;
-            }
-        }
-    }
-    let total = counts.values().copied().try_fold(0u64, u64::checked_add)?;
-    Some(Snapshot { id: data["capture_id"].as_str()?.to_owned(),
-        captured_at: data["captured_at"].as_str()?.to_owned(), counts, total })
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-
-#[test]
-fn watch_complete_captures() {
-    let root = Path::new("../fixtures");
-    assert_eq!(accounts(root).unwrap().len(), 2);
-    let folder = root.join("Juniper");
-    let mut watcher = Watcher::default();
-    assert_eq!(watcher.poll(&folder).unwrap().unwrap().counts[&42], 7);
-    assert!(watcher.poll(&folder).unwrap().is_none());
-    assert!(watcher.poll(&root.join("Pebble")).is_err());
+    #[test]
+    fn reads_the_sample_accounts() {
+        let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../fixtures");
+        assert_eq!(accounts(&fixtures).unwrap().len(), 2);
+        let juniper = fixtures.join("Juniper");
+        assert_eq!(load(&juniper, "quests").unwrap()["dragon_slayer_ii"], "in_progress");
+        let mut watcher = Watcher::new(&juniper);
+        assert_eq!(watcher.poll().unwrap(), ["items", "quests"]);
+        assert!(watcher.poll().unwrap().is_empty());
+    }
 }
