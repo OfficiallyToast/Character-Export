@@ -1,52 +1,47 @@
 package com.dzwnk.exporter.tree.quest;
 
 import java.util.Locale;
-import java.util.Map;
+import java.util.Optional;
 
+import com.dzwnk.exporter.CastOptional;
+import com.dzwnk.exporter.tree.ChangeEvent;
 import com.dzwnk.exporter.tree.TreeValue;
+import com.dzwnk.exporter.tree.ChangeEvent.QuestChangeEvent;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonPrimitive;
 
 import net.runelite.api.Client;
-import net.runelite.api.ItemContainer;
 import net.runelite.api.Quest;
-import net.runelite.api.Skill;
 
 /** "not_started", "in_progress" or "finished". Checked every minute, as quests have no event of their own. */
 public class QuestNode extends TreeValue {
+	private static final int UPDATE_PERIOD_TICKS = 100; // 60 seconds
 	private final Quest quest;
 
 	public QuestNode(final Quest quest) {
 		this.quest = quest;
 	}
 
-	/** Runs a client script, so never call this from an event that can fire inside another script. */
 	@Override
-	public void update(Client client) {
-		updateCache(new JsonPrimitive(quest.getState(client).name().toLowerCase(Locale.ROOT)));
+	public void onChange(ChangeEvent event) {
+		CastOptional.cast(event, QuestChangeEvent.class).ifPresent(cEvent->{
+			if (cEvent.getQuest().orElse(quest) == quest) {
+				needsUpdate();
+			}
+		});
 	}
 
 	@Override
-	public void onMinute(Client client) {
-		update(client);
+	public Optional<JsonElement> updateJson(Client client) {
+		return Optional.of(new JsonPrimitive(quest.getState(client).name().toLowerCase(Locale.ROOT)));
 	}
 
 	@Override
-	public void onCollectionItems(Client client, Map<Integer, Integer> items, boolean complete) {
-	}
-
-	@Override
-	public void onVarbitChange(Client client, int varbit) {
-	}
-
-	@Override
-	public void onVarpChange(Client client, int varp) {
-	}
-
-	@Override
-	public void onContainerChange(Client client, int containerId, ItemContainer container) {
-	}
-
-	@Override
-	public void onStatChange(Client client, Skill skill) {
+	public void tick(Client client, long tick) {
+		if (tick % UPDATE_PERIOD_TICKS == 50) {
+			// Pick 50 so we update in between regular saves, which are on the minute
+			needsUpdate();
+		}
+		super.tick(client, tick);
 	}
 }

@@ -1,5 +1,8 @@
 package com.dzwnk.exporter.tree.varp;
 
+import java.util.Optional;
+
+import com.google.gson.JsonElement;
 import com.google.gson.JsonPrimitive;
 
 import net.runelite.api.Client;
@@ -14,7 +17,7 @@ public class VarpBitNode extends VarpNode {
 	}
 
 	@Override
-	public void update(Client client) {
-		updateCache(new JsonPrimitive((client.getVarpValue(varp) >> bit & 1) == 1));
+	public Optional<JsonElement> updateJson(Client client) {
+		return Optional.of(new JsonPrimitive((client.getVarpValue(varp) >> bit & 1) == 1));
 	}
 }

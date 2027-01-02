@@ -11,7 +11,7 @@ import java.util.TreeSet;
 
 import org.junit.Test;
 
-import com.dzwnk.exporter.tracker.Diaries;
+import com.dzwnk.exporter.datasets.Diaries;
 import com.dzwnk.exporter.tree.TreeBranch;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;

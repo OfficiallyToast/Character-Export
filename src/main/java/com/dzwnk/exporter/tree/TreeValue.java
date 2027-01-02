@@ -1,37 +1,42 @@
 package com.dzwnk.exporter.tree;
 
+import java.util.Optional;
+
 import com.google.gson.JsonElement;
 import com.google.gson.JsonNull;
 
+import net.runelite.api.Client;
+
 public abstract class TreeValue extends TreeElement {
 	private JsonElement cache = JsonNull.INSTANCE;
-	private boolean changed = false;
+	private boolean needsUpdate = true;
 
 	@Override
-	public void loadJson(JsonElement element) {
-		cache = element;
-		changed = false;
-	}
-
-	protected void updateCache(JsonElement cache) {
-		if (!this.cache.equals(cache)) {
-			changed = true;
-			this.cache = cache;
+	public synchronized void loadJson(JsonElement element) {
+		// Only overwrite if no updateCache has been called thus far
+		// It is possible that a varbit changed before login completed
+		// so load comes after at least one update
+		if (cache.equals(JsonNull.INSTANCE)) {
+			this.cache = element;
 		}
 	}
 
 	@Override
-	public void clearChanged() {
-		changed = false;
-	}
-
-	@Override
-	public JsonElement toJson() {
+	public synchronized JsonElement toJson() {
 		return cache;
 	}
 
 	@Override
-	public boolean hasChanged() {
-		return changed;
+	public synchronized void tick(Client client, long tick) {
+		if (needsUpdate) {
+			updateJson(client).ifPresent(element -> this.cache = element);
+			needsUpdate = false;
+		}
 	}
+	
+	protected void needsUpdate() {
+		needsUpdate = true;
+	};
+
+	public abstract Optional<JsonElement> updateJson(Client client);
 }

@@ -6,6 +6,7 @@ import java.awt.GridLayout;
 
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
 
 import net.runelite.client.ui.PluginPanel;
 
@@ -14,14 +15,14 @@ class ExporterPanel extends PluginPanel {
 	private static final String LOGGED_OUT_KEY = "logged_out";
 	private static final String LOGGED_IN_KEY = "logged_in";
 	private final CardLayout loginLayout = new CardLayout();
+	private final JPanel loginData = new JPanel(loginLayout);
 
 	ExporterPanel() {
 		setLayout(new BorderLayout());
-		final JPanel loginData = new JPanel(loginLayout);
 		add(new JLabel("Character Exporter"), BorderLayout.NORTH);
 		add(loginData, BorderLayout.CENTER);
-		loginLayout.addLayoutComponent(createLoggedOutPanel(), LOGGED_OUT_KEY);
-		loginLayout.addLayoutComponent(createLoggedInPanel(), LOGGED_IN_KEY);
+		loginData.add(createLoggedOutPanel(), LOGGED_OUT_KEY);
+		loginData.add(createLoggedInPanel(), LOGGED_IN_KEY);
 	}
 
 	private final JPanel createLoggedOutPanel() {
@@ -39,10 +40,10 @@ class ExporterPanel extends PluginPanel {
 	}
 
 	void onLogout() {
-		loginLayout.show(this, LOGGED_OUT_KEY);
+		SwingUtilities.invokeLater(() -> loginLayout.show(loginData, LOGGED_OUT_KEY));
 	}
 
 	void onLogin(String playerName) {
-		loginLayout.show(this, LOGGED_IN_KEY);
+		SwingUtilities.invokeLater(() -> loginLayout.show(loginData, LOGGED_IN_KEY));
 	}
 }

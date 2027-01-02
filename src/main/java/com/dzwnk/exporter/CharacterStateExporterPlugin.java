@@ -25,39 +25,30 @@
  */
 package com.dzwnk.exporter;
 
-import com.dzwnk.exporter.export.SnapshotStore;
-import com.dzwnk.exporter.tracker.Account;
-import com.dzwnk.exporter.tracker.Bosses;
-import com.dzwnk.exporter.tracker.CollectionLog;
-import com.dzwnk.exporter.tracker.CombatAchievements;
-import com.dzwnk.exporter.tracker.Diaries;
-import com.dzwnk.exporter.tracker.Farming;
-import com.dzwnk.exporter.tracker.Items;
-import com.dzwnk.exporter.tracker.PlayerOwnedHouse;
-import com.dzwnk.exporter.tracker.Points;
-import com.dzwnk.exporter.tracker.Quests;
-import com.dzwnk.exporter.tracker.Skills;
-import com.dzwnk.exporter.tracker.Slayer;
-import com.dzwnk.exporter.tracker.Storage;
-import com.dzwnk.exporter.tracker.Unlocks;
+import com.dzwnk.exporter.tree.ChangeEvent.ContainerChangeEvent;
+import com.dzwnk.exporter.tree.ChangeEvent.QuestChangeEvent;
+import com.dzwnk.exporter.tree.ChangeEvent.ScriptPreFiredEvent;
+import com.dzwnk.exporter.tree.ChangeEvent.SkillChangeEvent;
+import com.dzwnk.exporter.tree.ChangeEvent.VarbitChangeEvent;
+import com.dzwnk.exporter.tree.ChangeEvent.VarpChangeEvent;
+import com.dzwnk.exporter.tree.ChangeEvent.WidgetChangeEvent;
+import com.dzwnk.exporter.tree.script.ScriptPreFiredNode;
 import com.google.gson.Gson;
 import com.google.inject.Inject;
 import com.google.inject.Provides;
 
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
 import java.util.Optional;
-import java.util.stream.Collectors;
+import java.util.concurrent.CompletableFuture;
 
-import javax.swing.SwingUtilities;
+import org.apache.commons.lang3.tuple.Pair;
 
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
 import net.runelite.api.Player;
+import net.runelite.api.ScriptEvent;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.ItemContainerChanged;
@@ -87,200 +78,192 @@ import net.runelite.client.util.ImageUtil;
 public class CharacterStateExporterPlugin extends Plugin
 {
     static final String PLUGIN_VERSION = "1.0.0";
-	private static final int TICKS_PER_MINUTE = 100;
 
-	ArrayList<Dataset> datasets = new ArrayList<>();
-	Optional<String> lastPlayer = Optional.empty();
-	/** True from the start of a hop until the new world's first tick. Values are ignored, as it may be a special world. */
-	private boolean hopping = false;
-	private int ticksSinceMinute = 0;
-	private SnapshotStore store;
-	private CollectionLogReader collectionLogReader;
-	/** Holds one folder per player. */
+	// Injected fields
 	@Getter
-	private Filepath basePath;
+	@Inject
+	private Client client;
 
-	ExporterPanel panel;
-	private NavigationButton sidebarButton;
+	@Getter
+	@Inject
+	private CharacterStateExporterConfig config;
 
+	@Getter
 	@Inject
 	private Gson gson;
 
 	@Inject
 	private ClientToolbar clientToolbar;
 
-	@Getter
-	@Inject
-	Client client;
+	// Dataset tracking
+	Optional<Datasets> datasets = Optional.empty();
+	long tickNumber = 0;
 
-	@Getter
-	@Inject
-	private CharacterStateExporterConfig config;
+	// UI Classes
+
+	private NavigationButton sidebarButton;
+	private ExporterPanel panel;
 
 	@Provides
 	CharacterStateExporterConfig provideConfig(ConfigManager configManager) {
 		return configManager.getConfig(CharacterStateExporterConfig.class);
 	}
 
-	private void saveDatasets() {
-		lastPlayer.ifPresent(player -> {
-			datasets.forEach(dataset -> {
-				dataset.save();
-			});
-		});
-	}
-
-	private void lazySaveDatasets() {
-		lastPlayer.ifPresent(player -> {
-			datasets.forEach(dataset -> {
-				dataset.lazySave();
-			});
-		});
-	}
-
-	/** Builds new datasets each time, so nothing carries over from another account. */
-	private void onLogin(final String playerName) {
-		lastPlayer = Optional.of(playerName);
-		ticksSinceMinute = 0;
-		datasets.clear();
-		datasets.add(new Dataset("account", playerName, this, store, Account.createTree()));
-		datasets.add(new Dataset("bosses", playerName, this, store, Bosses.createTree()));
-		datasets.add(new Dataset("collection_log", playerName, this, store, CollectionLog.createTree(client)));
-		datasets.add(new Dataset("combat_achievements", playerName, this, store, CombatAchievements.createTree(client)));
-		datasets.add(new Dataset("diaries", playerName, this, store, Diaries.createTree()));
-		datasets.add(new Dataset("farming", playerName, this, store, Farming.createTree()));
-		datasets.add(new Dataset("items", playerName, this, store, Items.createTree()));
-		datasets.add(new Dataset("player_owned_house", playerName, this, store, PlayerOwnedHouse.createTree()));
-		datasets.add(new Dataset("points", playerName, this, store, Points.createTree()));
-		datasets.add(new Dataset("quests", playerName, this, store, Quests.createTree()));
-		datasets.add(new Dataset("skills", playerName, this, store, Skills.createTree()));
-		datasets.add(new Dataset("slayer", playerName, this, store, Slayer.createTree()));
-		datasets.add(new Dataset("storage", playerName, this, store, Storage.createTree()));
-		datasets.add(new Dataset("unlocks", playerName, this, store, Unlocks.createTree()));
-		datasets.forEach(dataset -> dataset.load());
-		SwingUtilities.invokeLater(() -> panel.onLogin(playerName));
-	}
-
-	private void onLogout() {
-		saveDatasets();
-		lastPlayer = Optional.empty();
-		hopping = false;
-		collectionLogReader.reset();
-	}
-
-	/** False for Leagues, Deadman, beta and other worlds with separate progress. */
-	private boolean isStandardWorld() {
-		return RuneScapeProfileType.getCurrent(client) == RuneScapeProfileType.STANDARD;
-	}
-
 	@Subscribe
 	public synchronized void onVarbitChanged(VarbitChanged event) {
-		if (lastPlayer.isEmpty() || hopping) {
-			return;
-		}
-		int varbit = event.getVarbitId();
-		if (varbit == -1) {
+		datasets.ifPresent(datasets -> {
+			int varbit = event.getVarbitId();
 			int varp = event.getVarpId();
-			if (varp == VarPlayerID.QP) {
-				ticksSinceMinute = TICKS_PER_MINUTE; // A quest was finished, so run onMinute on the next tick
+			if (varbit != -1) {
+				datasets.onChange(new VarbitChangeEvent(varbit));
+			} else {
+				if (varp == VarPlayerID.QP) {
+					datasets.onChange(new QuestChangeEvent());
+				}
+				datasets.onChange(new VarpChangeEvent(varp));
 			}
-			datasets.forEach(dataset -> dataset.onVarpChanged(varp));
-		} else {
-			datasets.forEach(dataset -> dataset.onVarbitChanged(varbit));
-		}
+		});
 	}
-
+	
 	@Subscribe
 	public synchronized void onItemContainerChanged(ItemContainerChanged event) {
-		if (lastPlayer.isEmpty() || hopping || event.getItemContainer() == null) {
-			return;
-		}
-		datasets.forEach(dataset -> dataset.onContainerChanged(event.getContainerId(), event.getItemContainer()));
+		datasets.ifPresent(datasets -> {
+			datasets.onChange(new ContainerChangeEvent(event.getContainerId()));
+		});
 	}
 
 	@Subscribe
 	public synchronized void onStatChanged(StatChanged event) {
-		if (lastPlayer.isEmpty() || hopping) {
-			return;
-		}
-		datasets.forEach(dataset -> dataset.onStatChanged(event.getSkill()));
+		datasets.ifPresent(datasets -> {
+			datasets.onChange(new SkillChangeEvent(event.getSkill()));
+		});
 	}
 
 	@Subscribe
 	public synchronized void onWidgetLoaded(WidgetLoaded event) {
-		if (lastPlayer.isEmpty() || hopping) {
-			return;
-		}
-		collectionLogReader.onWidgetLoaded(event.getGroupId());
+		datasets.ifPresent(datasets -> {
+			datasets.onChange(new WidgetChangeEvent(event.getGroupId()));
+		});
 	}
 
 	@Subscribe
 	public synchronized void onScriptPreFired(ScriptPreFired event) {
-		if (lastPlayer.isEmpty() || hopping) {
-			return;
-		}
-		collectionLogReader.onScriptPreFired(event);
-	}
-
-	@Subscribe
-	public synchronized void onGameTick(GameTick event) {
-		if (client.getGameState() != GameState.LOGGED_IN) {
-			return;
-		}
-		if (hopping) {
-			finishHop();
-		}
-		if (lastPlayer.isEmpty()) {
-			Player player = client.getLocalPlayer();
-			if (player == null || player.getName() == null || !isStandardWorld()) {
-				return; // Not ready yet or a special world, check again next tick
+		datasets.ifPresent(datasets -> {
+			if (ScriptPreFiredNode.anySubscribedTo(event.getScriptId())) {
+				ScriptEvent scriptEvent = event.getScriptEvent();
+				if (scriptEvent != null) {
+					datasets.onChange(new ScriptPreFiredEvent(event.getScriptId(), scriptEvent.getArguments()));
+				}
 			}
-			onLogin(player.getName());
-		}
-		datasets.forEach(dataset -> dataset.finishLoading());
-		if (++ticksSinceMinute >= TICKS_PER_MINUTE) {
-			ticksSinceMinute = 0;
-			datasets.forEach(dataset -> dataset.onMinute());
-		}
-		collectionLogReader.onGameTick();
-		if (collectionLogReader.hasItems()) {
-			boolean complete = collectionLogReader.isComplete();
-			Map<Integer, Integer> items = collectionLogReader.takeItems();
-			datasets.forEach(dataset -> dataset.onCollectionItems(items, complete));
-		}
-		lazySaveDatasets();
+		});
 	}
 
-	private void finishHop() {
-		if (isStandardWorld()) {
-			hopping = false;
-			datasets.forEach(dataset -> dataset.update()); // Catch up on events ignored during the hop
-		} else {
-			onLogout(); // Saves the values from before the hop
-		}
+	private CompletableFuture<Void> clearDatasets() {
+		CompletableFuture<Void> future = datasets.map(datasets -> datasets.forceSaveAllDatasets()).orElse(CompletableFuture.completedFuture(null));
+		tickNumber = 0;
+		datasets = Optional.empty();
+		panel.onLogout();
+		return future;
 	}
 
 	@Subscribe
 	public synchronized void onGameStateChanged(GameStateChanged event) {
 		switch (event.getGameState()) {
-			case HOPPING:
-				hopping = lastPlayer.isPresent();
-				collectionLogReader.reset();
-				break;
 			case CONNECTION_LOST:
 			case LOGIN_SCREEN:
-				onLogout();
+				clearDatasets();
 				break;
+			case LOGGED_IN:
+				getWorldType().ifPresentOrElse(s->{}, () -> clearDatasets());
+				break;
+			case HOPPING:
+				// If we successfully hop to another world, onGameTick will handle changing datasets if needed
 			default:
 				break;
 		}
 	}
 
+	private void resetDatasets(String playerName, String worldType) {
+		clearDatasets();
+		// Create new Datasets with current player name and world type
+		datasets = Optional.of(new Datasets(this, playerName, worldType));
+		panel.onLogin(playerName);
+	}
+
+	@Subscribe
+	public synchronized void onGameTick(GameTick event) {
+		// If logged in and on a valid world type
+		getNameAndWorldType().ifPresent(pair -> {
+			String name = pair.getLeft();
+			String worldType = pair.getRight();
+			boolean matchingDatasets = datasets.map(datasets->datasets.matches(name, worldType)).orElse(false);
+			if (!matchingDatasets) {
+				// World type or player name has changed since we last resetDatasets, reset again now
+				resetDatasets(name, worldType);
+			}
+			datasets.ifPresent(datasets -> datasets.tick(getClient(), tickNumber++));
+		});
+	}
+
+	private Optional<String> getPlayerName() {
+		Player player = getClient().getLocalPlayer();
+		// Make sure player exists
+		if (player == null) {
+			return Optional.empty();
+		}
+		GameState state = getClient().getGameState();
+		// Make sure not hopping or logged out
+		if (state != GameState.LOGGED_IN) {
+			return Optional.empty();
+		}
+		String playerName = player.getName();
+		if (playerName == null) {
+			// Can happen during loading sometimes
+			return Optional.empty();
+		}
+		return Optional.of(player.getName());
+	}
+
+	// Only returns a filled Optional if it is a world type we are exporting
+	private Optional<String> getWorldType() {
+		RuneScapeProfileType profileType = RuneScapeProfileType.getCurrent(getClient());
+		switch (profileType) {
+			case STANDARD:
+				return Optional.of("standard");
+			case DEADMAN:
+				return Optional.of("deadman");
+			case DEADMAN_REBORN:
+				return Optional.of("deadman_reborn");
+			case GRID_MASTER:
+				return Optional.of("grid_master");
+			case DEMONIC_PACTS_LEAGUE:
+				return Optional.of("demonic_pacts_league");
+			case RAGING_ECHOES_LEAGUE:
+				return Optional.of("raging_echoes_league");
+			case SHATTERED_RELICS_LEAGUE:
+				return Optional.of("shattered_relics_league");
+			case TRAILBLAZER_LEAGUE:
+				return Optional.of("trailblazer_league");
+			case TRAILBLAZER_RELOADED_LEAGUE:
+				return Optional.of("trailblazer_reloaded_league");
+			default: // Default is ignored, we have to implement that ourselves
+			case BETA:
+			case QUEST_SPEEDRUNNING:
+			case PVP_ARENA:
+				return Optional.empty();
+		}
+	}
+
+	private Optional<Pair<String, String>> getNameAndWorldType() {
+		return getPlayerName().flatMap(name -> getWorldType().map(key -> Pair.of(name, key)));
+	}
+
+	public Filepath getBaseDirectory() throws IOException {
+		return getPluginDirectory();
+	}
+
 	@Override
-	protected void startUp() throws IOException {
-		basePath = getPluginDirectory();
-		store = new SnapshotStore(gson);
-		collectionLogReader = new CollectionLogReader(client);
+	protected void startUp() {
 		panel = new ExporterPanel();
 		addSidebarButton();
 	}
@@ -302,14 +285,12 @@ public class CharacterStateExporterPlugin extends Plugin
 	// Shutdown runs on other threads, so this and the event handlers are synchronized
 	@Override
 	protected synchronized void shutDown() {
+		clearDatasets();
 		removeSidebarButton();
-		onLogout();
-		store.close();
 	}
 
 	@Subscribe
 	public synchronized void onClientShutdown(ClientShutdown event) {
-		saveDatasets();
-		datasets.forEach(dataset -> event.waitFor(dataset.getLastWrite()));
+		datasets.ifPresent(datasets -> event.waitFor(clearDatasets()));
 	}
 }

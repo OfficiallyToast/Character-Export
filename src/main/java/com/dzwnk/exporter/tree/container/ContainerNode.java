@@ -1,17 +1,23 @@
 package com.dzwnk.exporter.tree.container;
 
-import java.util.LinkedHashMap;
+import java.time.Instant;
+import java.util.Arrays;
 import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Collectors;
 
+import org.apache.commons.lang3.tuple.Pair;
+
+import com.dzwnk.exporter.CastOptional;
+import com.dzwnk.exporter.tree.ChangeEvent;
 import com.dzwnk.exporter.tree.TreeValue;
-import com.google.gson.JsonArray;
+import com.dzwnk.exporter.tree.ChangeEvent.ContainerChangeEvent;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
 import net.runelite.api.Client;
-import net.runelite.api.Item;
 import net.runelite.api.ItemComposition;
 import net.runelite.api.ItemContainer;
-import net.runelite.api.Skill;
 import net.runelite.api.gameval.ItemID;
 
 public abstract class ContainerNode extends TreeValue {
@@ -21,60 +27,88 @@ public abstract class ContainerNode extends TreeValue {
 		this.containerId = containerId;
 	}
 
-	/** Called with this node's container only. */
-	protected abstract void readContainer(Client client, ItemContainer container);
-
-	@Override
-	public void onContainerChange(Client client, int containerId, ItemContainer container) {
-		if (containerId == this.containerId)
-			readContainer(client, container);
+	protected Optional<ItemContainer> getContainer(Client client) {
+		ItemContainer container = client.getItemContainer(containerId);
+		return container != null ? Optional.of(container) : Optional.empty();
 	}
 
-	@Override
-	public void onVarbitChange(Client client, int varbit) {
+	protected JsonElement produceJson(JsonElement items) {
+		JsonObject obj = new JsonObject();
+		obj.add("items", items);
+		obj.addProperty("last_seen", Instant.now().toString());
+		return obj;
 	}
 
-	@Override
-	public void onVarpChange(Client client, int varp) {
-	}
-
-	@Override
-	public void onStatChange(Client client, Skill skill) {
-	}
-
-	@Override
-	public void onMinute(Client client) {
-	}
-
-	@Override
-	public void onCollectionItems(Client client, Map<Integer, Integer> items, boolean complete) {
-	}
-
-	/** One entry per item, in container order. Noted items count as the normal item, and placeholders have a quantity of 0. */
-	protected static JsonArray getItems(Client client, ItemContainer container) {
-		Map<Integer, Long> quantities = new LinkedHashMap<>();
-		for (Item item : container.getItems()) {
-			if (item.getId() < 0 || item.getQuantity() <= 0 || item.getId() == ItemID.BANK_FILLER) {
-				continue;
-			}
-			ItemComposition composition = client.getItemDefinition(item.getId());
-			if (composition.getPlaceholderTemplateId() != -1) {
-				// Has a quantity of 1 but isn't owned. 0 shows there's a placeholder for it
-				quantities.merge(composition.getPlaceholderId(), 0L, Long::sum);
-				continue;
-			}
-			int id = composition.getNote() == -1 ? item.getId() : composition.getLinkedNoteId();
-			quantities.merge(id, (long) item.getQuantity(), Long::sum);
-		}
-
-		JsonArray items = new JsonArray();
-		quantities.forEach((id, quantity) -> {
+	protected JsonElement processItems(Client client, ItemContainer container) {
+		// Get all items and merge them into a map of Item -> Quantity
+		Map<Integer, Integer> quantities = Arrays.asList(container.getItems()).stream()
+			.filter(item -> item.getId() >= 0)
+			.filter(item -> item.getQuantity() > 0)
+			.filter(item -> item.getId() != ItemID.BANK_FILLER)
+			.map(item -> {
+				// Resolve placeholders to 0 quantity of the base item
+				ItemComposition comp = client.getItemDefinition(item.getId());
+				// Check for placeholder
+				if (comp.getPlaceholderTemplateId() != -1) {
+					return Pair.of(comp.getPlaceholderId(), 0);
+				}
+				// Check for note
+				if (comp.getNote() != -1) {
+					return Pair.of(comp.getLinkedNoteId(), item.getQuantity());
+				}
+				// Return item
+				return Pair.of(item.getId(), item.getQuantity());
+			})
+			.collect(Collectors.toMap(
+				p -> p.getLeft(),
+				p -> p.getRight(),
+				(quantity1, quantity2) -> quantity1 + quantity2
+			));
+		// Extract info for each item
+		JsonObject items = new JsonObject();
+		quantities.keySet().forEach(id -> {
 			JsonObject entry = new JsonObject();
 			entry.addProperty("id", id);
 			entry.addProperty("name", client.getItemDefinition(id).getMembersName());
-			entry.addProperty("quantity", quantity);
-			items.add(entry);
+			entry.addProperty("quantity", quantities.get(id));
+			items.add(id.toString(), entry);
 		});
 		return items;
+	}
+
+	@Override
+	public void onChange(ChangeEvent event) {
+		CastOptional.cast(event, ContainerChangeEvent.class).ifPresent(cEvent->{
+			if (cEvent.getContainerId() == containerId) {
+				needsUpdate();
+			}
+		});
+	}
+
+	public static class Cached extends ContainerNode {
+		public Cached(final int containerId) {
+			super(containerId);
+		}
+
+		@Override
+		public Optional<JsonElement> updateJson(Client client) {
+			return getContainer(client)
+				.map(container->processItems(client, container))
+				.map(items -> produceJson(items));
+		}
+	}
+
+	public static class Live extends ContainerNode {
+		public Live(final int containerId) {
+			super(containerId);
+		}
+
+		@Override
+		public Optional<JsonElement> updateJson(Client client) {
+			return getContainer(client)
+				.map(container->processItems(client, container))
+				.or(() -> Optional.of(new JsonObject()))
+				.map(items -> produceJson(items));
+		}
 	}
 }

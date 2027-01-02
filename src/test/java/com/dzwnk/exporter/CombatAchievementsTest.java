@@ -7,7 +7,7 @@ import static org.junit.Assert.assertTrue;
 import org.junit.Before;
 import org.junit.Test;
 
-import com.dzwnk.exporter.tracker.CombatAchievements;
+import com.dzwnk.exporter.datasets.CombatAchievements;
 import com.dzwnk.exporter.tree.TreeBranch;
 import com.google.gson.JsonObject;
 
