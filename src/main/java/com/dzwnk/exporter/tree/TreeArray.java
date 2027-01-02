@@ -27,8 +27,8 @@ public class TreeArray extends TreeElement {
 	}
 
 	@Override
-	public void tick(Client client, long tick) {
-		this.elements.forEach(element->element.tick(client, tick));
+	public void tick(Client client) {
+		this.elements.forEach(element->element.tick(client));
 	}
 
 	@Override

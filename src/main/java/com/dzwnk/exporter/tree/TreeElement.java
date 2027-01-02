@@ -11,5 +11,5 @@ public abstract class TreeElement {
 	// Mark this element as needing changes if certain conditions are needed
 	public abstract void onChange(final ChangeEvent event);
 	// Actually update the element, runs on a gameTick so no collision with other scripts
-	public abstract void tick(Client client, long tick);
+	public abstract void tick(Client client);
 }

@@ -26,8 +26,8 @@ public class TreeBranch extends TreeElement {
 	}
 
 	@Override
-	public void tick(Client client, long tick) {
-		this.elements.values().forEach(element -> element.tick(client, tick));
+	public void tick(Client client) {
+		this.elements.values().forEach(element -> element.tick(client));
 	}
 
 	@Override

@@ -27,7 +27,7 @@ public abstract class TreeValue extends TreeElement {
 	}
 
 	@Override
-	public synchronized void tick(Client client, long tick) {
+	public synchronized void tick(Client client) {
 		if (needsUpdate) {
 			updateJson(client).ifPresent(element -> this.cache = element);
 			needsUpdate = false;

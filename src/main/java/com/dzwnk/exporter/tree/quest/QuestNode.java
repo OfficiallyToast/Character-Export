@@ -37,11 +37,11 @@ public class QuestNode extends TreeValue {
 	}
 
 	@Override
-	public void tick(Client client, long tick) {
-		if (tick % UPDATE_PERIOD_TICKS == 50) {
+	public void tick(Client client) {
+		if (client.getTickCount() % UPDATE_PERIOD_TICKS == 50) {
 			// Pick 50 so we update in between regular saves, which are on the minute
 			needsUpdate();
 		}
-		super.tick(client, tick);
+		super.tick(client);
 	}
 }

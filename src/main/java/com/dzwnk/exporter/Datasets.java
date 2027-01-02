@@ -87,8 +87,8 @@ public class Datasets {
 		datasets.forEach(dataset->dataset.onChange(event));
 	}
 	
-	public void tick(Client client, long tick) {
-		if (tick % 100 == 0) {
+	public void tick(Client client) {
+		if (client.getTickCount() % 100 == 0) {
 			saveAllDatasets();
 		}
 		datasets.forEach(dataset->dataset.tick(client, tick));

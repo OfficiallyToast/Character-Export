@@ -97,7 +97,6 @@ public class CharacterStateExporterPlugin extends Plugin
 
 	// Dataset tracking
 	Optional<Datasets> datasets = Optional.empty();
-	long tickNumber = 0;
 
 	// UI Classes
 
@@ -160,7 +159,6 @@ public class CharacterStateExporterPlugin extends Plugin
 
 	private CompletableFuture<Void> clearDatasets() {
 		CompletableFuture<Void> future = datasets.map(datasets -> datasets.forceSaveAllDatasets()).orElse(CompletableFuture.completedFuture(null));
-		tickNumber = 0;
 		datasets = Optional.empty();
 		panel.onLogout();
 		return future;
@@ -201,7 +199,7 @@ public class CharacterStateExporterPlugin extends Plugin
 				// World type or player name has changed since we last resetDatasets, reset again now
 				resetDatasets(name, worldType);
 			}
-			datasets.ifPresent(datasets -> datasets.tick(getClient(), tickNumber++));
+			datasets.ifPresent(datasets -> datasets.tick(getClient()));
 		});
 	}
 
