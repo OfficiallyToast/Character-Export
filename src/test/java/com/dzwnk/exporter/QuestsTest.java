@@ -21,6 +21,7 @@ public class QuestsTest extends PluginTestBase {
 		game.questStates.put(Quest.COOKS_ASSISTANT, FakeClient.QUEST_FINISHED);
 		game.questStates.put(Quest.DRAGON_SLAYER_II, FakeClient.QUEST_IN_PROGRESS);
 		login();
+		logout();
 		assertEquals("finished", savedState("cooks_assistant"));
 		assertEquals("in_progress", savedState("dragon_slayer_ii"));
 		assertEquals("not_started", savedState("biohazard"));
@@ -32,8 +33,8 @@ public class QuestsTest extends PluginTestBase {
 		login(); // Uses 2 ticks
 		game.questStates.put(Quest.BIOHAZARD, FakeClient.QUEST_IN_PROGRESS);
 		game.questScriptRuns = 0;
-		ticks(97);
-		assertEquals(0, game.questScriptRuns);
+		ticks(47);
+		assertEquals("Halfway between the save checks", 0, game.questScriptRuns);
 		tick();
 		assertEquals(QUESTS, game.questScriptRuns);
 		ticks(99);
@@ -54,27 +55,17 @@ public class QuestsTest extends PluginTestBase {
 		assertEquals(0, game.questScriptRuns);
 		tick();
 		assertEquals(QUESTS, game.questScriptRuns);
-		ticks(99);
-		assertEquals("The next check is a full minute later", QUESTS, game.questScriptRuns);
+		ticks(10);
+		assertEquals("Only once", QUESTS, game.questScriptRuns);
 		logout();
 		assertEquals("finished", savedState("biohazard"));
 	}
 
 	@Test
-	public void readsAgainAfterHop() {
+	public void ignoresBetaWorlds() {
 		login();
 		startHop();
-		game.questStates.put(Quest.BIOHAZARD, FakeClient.QUEST_FINISHED);
-		finishHop();
-		logout();
-		assertEquals("finished", savedState("biohazard"));
-	}
-
-	@Test
-	public void ignoresSpecialWorlds() {
-		login();
-		startHop();
-		game.worldTypes.add(WorldType.SEASONAL);
+		game.worldTypes.add(WorldType.BETA_WORLD);
 		game.questStates.put(Quest.BIOHAZARD, FakeClient.QUEST_FINISHED);
 		game.questScriptRuns = 0;
 		finishHop();

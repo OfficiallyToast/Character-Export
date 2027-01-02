@@ -1,14 +1,15 @@
 package com.dzwnk.exporter;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
+
+import java.util.Set;
+import java.util.TreeSet;
 
 import org.junit.Before;
 import org.junit.Test;
 
 import com.dzwnk.exporter.datasets.CombatAchievements;
-import com.dzwnk.exporter.tree.TreeBranch;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
 import net.runelite.api.gameval.VarPlayerID;
@@ -44,16 +45,19 @@ public class CombatAchievementsTest extends PluginTestBase {
 	}
 
 	@Test
-	public void groupsTasksByBossThenTier() {
+	public void groupsTasksByTier() {
 		game.varbits.put(VarbitID.CA_TOTAL_TASKS_COMPLETED_HARD, 1);
 		game.varps.put(VarPlayerID.CA_TASK_COMPLETED_1, 1);
 		login();
+		logout();
+		assertEquals(parse("{\"completed\": 0, \"tasks\": ["
+			+ "{\"name\": \"Noxious Foe\", \"boss\": \"None\", \"complete\": false},"
+			+ "{\"name\": \"Collector's Edition: Part 1!\", \"boss\": \"Kree'arra\", \"complete\": false}]}"),
+			at(saved("combat_achievements"), "easy"));
 		// Tasks the varps don't cover yet are left out
-		assertEquals(parse("{\"general\": {\"easy\": {\"noxious_foe\": false}},"
-			+ "\"kreearra\": {\"easy\": {\"collectors_edition_part_1\": false}, \"hard\": {\"swoop_no_more\": true}}}"),
-			at(saved("combat_achievements"), "bosses"));
-		assertEquals(1, at(saved("combat_achievements"), "tiers", "hard", "tasks_done").getAsInt());
-		assertEquals(0, at(saved("combat_achievements"), "tiers", "easy", "tasks_done").getAsInt());
+		assertEquals(parse("{\"completed\": 1, \"tasks\": ["
+			+ "{\"name\": \"Swoop No More\", \"boss\": \"Kree'arra\", \"complete\": true}]}"),
+			at(saved("combat_achievements"), "hard"));
 	}
 
 	@Test
@@ -61,9 +65,7 @@ public class CombatAchievementsTest extends PluginTestBase {
 		login();
 		changeVarp(VarPlayerID.CA_TASK_COMPLETED_0, 1 << 31);
 		logout();
-		JsonObject bosses = at(saved("combat_achievements"), "bosses").getAsJsonObject();
-		assertTrue(at(bosses, "kreearra", "easy", "collectors_edition_part_1").getAsBoolean());
-		assertFalse(at(bosses, "general", "easy", "noxious_foe").getAsBoolean());
+		assertEquals(Set.of("Collector's Edition: Part 1!"), finishedTasks(saved("combat_achievements")));
 	}
 
 	@Test
@@ -74,15 +76,22 @@ public class CombatAchievementsTest extends PluginTestBase {
 			addTask(structIds[id], id, "Task " + id, KREEARRA);
 		}
 		game.enums.put(EASY_ENUM, new FakeGameData(structIds));
-		TreeBranch tree = CombatAchievements.createTree(game.client);
 
 		for (int id = 0; id < MAX_TASKS; id++) {
 			game.varps.clear();
 			game.varps.put(VarPlayerID.class.getField("CA_TASK_COMPLETED_" + id / 32).getInt(null), 1 << id % 32);
-			tree.update(game.client);
-			JsonObject tasks = at(tree.toJson(), "bosses", "kreearra", "easy").getAsJsonObject();
-			assertEquals(1, tasks.entrySet().stream().filter(task -> task.getValue().getAsBoolean()).count());
-			assertTrue("Task " + id, tasks.get("task_" + id).getAsBoolean());
+			assertEquals(Set.of("Task " + id), finishedTasks(readOnce(new CombatAchievements(game.client))));
 		}
+	}
+
+	/** The names of the finished easy tasks. */
+	private static Set<String> finishedTasks(JsonObject achievements) {
+		Set<String> finished = new TreeSet<>();
+		for (JsonElement task : at(achievements, "easy", "tasks").getAsJsonArray()) {
+			if (at(task, "complete").getAsBoolean()) {
+				finished.add(at(task, "name").getAsString());
+			}
+		}
+		return finished;
 	}
 }

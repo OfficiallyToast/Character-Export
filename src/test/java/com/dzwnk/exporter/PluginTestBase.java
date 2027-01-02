@@ -11,13 +11,15 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.junit.After;
 import org.junit.Before;
 
+import com.dzwnk.exporter.datasets.Dataset;
 import com.google.gson.Gson;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -93,17 +95,21 @@ public abstract class PluginTestBase {
 		plugin.shutDown();
 	}
 
-	/** Two ticks: the first starts reading the files, and the second applies them and saves. */
+	/** Nothing is read until the files have loaded, so this ticks once to start loading and once to read. */
 	void login() {
-		game.gameState = GameState.LOGGED_IN;
+		changeGameState(GameState.LOGGED_IN);
 		tick();
 		waitForFiles();
 		tick();
-		waitForFiles();
 	}
 
+	/** Changes are read on the next tick, so this ticks once more first. */
 	void logout() {
+		if (game.gameState == GameState.LOGGED_IN) {
+			tick();
+		}
 		changeGameState(GameState.LOGIN_SCREEN);
+		game.containers.clear(); // The real client forgets them when logging in
 		waitForFiles();
 	}
 
@@ -117,9 +123,7 @@ public abstract class PluginTestBase {
 	}
 
 	void finishHop() {
-		game.gameState = GameState.LOGGED_IN;
-		tick();
-		waitForFiles();
+		login();
 	}
 
 	void tick() {
@@ -131,6 +135,14 @@ public abstract class PluginTestBase {
 		for (int i = 0; i < count; i++) {
 			tick();
 		}
+	}
+
+	/** The plugin only checks whether to save every 100 ticks. */
+	void tickUntilSaveCheck() {
+		do {
+			tick();
+		} while (game.tick % 100 != 0);
+		waitForFiles();
 	}
 
 	void changeGameState(GameState state) {
@@ -187,27 +199,45 @@ public abstract class PluginTestBase {
 
 	/** Pretends the file was last saved this long ago. */
 	void setMinutesSinceSave(String file, int minutes) {
-		setField(dataset(file), "lastExport", Instant.now().minus(Duration.ofMinutes(minutes)));
+		dataset(file).setLastSaved(Instant.now().minus(Duration.ofMinutes(minutes)));
 	}
 
-	Dataset dataset(String file) {
-		return plugin.datasets.stream()
-			.filter(dataset -> dataset.getFilePath().getFileName().equals(file + ".json"))
-			.findFirst().orElseThrow();
+	@SuppressWarnings("unchecked")
+	private Dataset dataset(String file) {
+		List<Dataset> datasets = (List<Dataset>) getField(Datasets.class, plugin.datasets.orElseThrow(), "datasets");
+		return datasets.stream().filter(dataset -> dataset.getKey().equals(file)).findFirst().orElseThrow();
+	}
+
+	/** Reads a new dataset once, without the rest of the plugin. */
+	JsonObject readOnce(Dataset dataset) {
+		dataset.tick(game.client);
+		return dataset.toJson().getAsJsonObject();
 	}
 
 	Path folder() {
-		return Path.of(plugin.getBasePath().toString());
+		try {
+			return Path.of(plugin.getBaseDirectory().toString());
+		} catch (IOException e) {
+			throw new AssertionError(e);
+		}
 	}
 
-	/** The current player's file. */
+	/** The current player's file for normal worlds. */
 	Path path(String file) {
-		return folder().resolve(game.playerName).resolve(file + ".json");
+		return path("standard", file);
+	}
+
+	Path path(String worldType, String file) {
+		return folder().resolve(game.playerName).resolve(worldType).resolve(file + ".json");
 	}
 
 	/** What is saved in the current player's file. */
 	JsonObject saved(String file) {
-		return parse(read(path(file))).getAsJsonObject("data");
+		return saved("standard", file);
+	}
+
+	JsonObject saved(String worldType, String file) {
+		return parse(read(path(worldType, file))).getAsJsonObject("data");
 	}
 
 	/** Follows the keys down into nested objects. */
@@ -231,29 +261,21 @@ public abstract class PluginTestBase {
 		}
 	}
 
+	/** Files are read and written in order on one thread, so once this empty task has run they are all done. */
 	void waitForFiles() {
-		for (Dataset dataset : plugin.datasets) {
-			CompletableFuture<?> load = (CompletableFuture<?>) getField(dataset, "pendingLoad");
-			load.handle((result, error) -> null).join(); // Some tests make reading fail
-			dataset.getLastWrite().join();
-		}
-	}
-
-	private static Object getField(Dataset dataset, String name) {
 		try {
-			Field field = Dataset.class.getDeclaredField(name);
-			field.setAccessible(true);
-			return field.get(dataset);
-		} catch (ReflectiveOperationException e) {
+			((ExecutorService) getField(Datasets.class, null, "executor")).submit(() -> {}).get();
+		} catch (InterruptedException | ExecutionException e) {
 			throw new AssertionError(e);
 		}
 	}
 
-	private static void setField(Dataset dataset, String name, Object value) {
+	/** For private fields. The object is null for static ones. */
+	static Object getField(Class<?> type, Object object, String name) {
 		try {
-			Field field = Dataset.class.getDeclaredField(name);
+			Field field = type.getDeclaredField(name);
 			field.setAccessible(true);
-			field.set(dataset, value);
+			return field.get(object);
 		} catch (ReflectiveOperationException e) {
 			throw new AssertionError(e);
 		}

@@ -19,7 +19,7 @@ class DiaryTier extends TreeBranch {
 
 	public DiaryTier(final @Varbit int complete, final @Varbit int count, final TreeEntry... tasks) {
 		super(
-			varbitNumber("complete", complete),
+			varbitFlag("complete", complete),
 			varbitNumber("tasks_done", count),
 			branch("tasks", tasks)
 		);

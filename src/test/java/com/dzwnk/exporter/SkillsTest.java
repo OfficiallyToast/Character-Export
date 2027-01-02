@@ -1,11 +1,6 @@
 package com.dzwnk.exporter;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.attribute.FileTime;
 
 import org.junit.Test;
 
@@ -27,16 +22,10 @@ public class SkillsTest extends PluginTestBase {
 	}
 
 	@Test
-	public void savesNothingBeforeSkillsArrive() {
-		login();
-		logout();
-		assertFalse(Files.exists(path("skills")));
-	}
-
-	@Test
 	public void readsEverySkillAtLogin() {
 		setHitpoints();
 		login();
+		logout();
 		assertSkill(10, 1154, "hitpoints");
 		assertSkill(1, 0, "attack");
 		assertEquals(Skill.values().length, saved("skills").size());
@@ -52,38 +41,24 @@ public class SkillsTest extends PluginTestBase {
 	}
 
 	@Test
-	public void boostsAloneAreNotSaved() throws IOException {
+	public void boostsAreNotSaved() {
 		setHitpoints();
 		login();
-		FileTime longAgo = FileTime.fromMillis(1_000_000_000_000L);
-		Files.setLastModifiedTime(path("skills"), longAgo);
 		changeSkill(Skill.HITPOINTS, 1154, 10); // Always sends a boosted level too
 		logout();
-		assertEquals(longAgo, Files.getLastModifiedTime(path("skills")));
+		assertSkill(10, 1154, "hitpoints");
 	}
 
 	@Test
-	public void ignoresSpecialWorlds() {
+	public void ignoresBetaWorlds() {
 		setHitpoints();
 		login();
 		startHop();
-		game.worldTypes.add(WorldType.SEASONAL);
+		game.worldTypes.add(WorldType.BETA_WORLD);
 		changeSkill(Skill.ATTACK, 999, 9);
 		finishHop();
 		changeSkill(Skill.ATTACK, 9999, 20);
 		logout();
 		assertSkill(1, 0, "attack");
-	}
-
-	@Test
-	public void keepsSavedSkillsUntilTheyArrive() {
-		setHitpoints();
-		login();
-		logout();
-		game.xp.clear();
-		game.levels.clear();
-		login();
-		logout();
-		assertSkill(10, 1154, "hitpoints");
 	}
 }

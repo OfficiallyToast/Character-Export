@@ -41,7 +41,7 @@ public abstract class ContainerNode extends TreeValue {
 
 	protected JsonElement processItems(Client client, ItemContainer container) {
 		// Get all items and merge them into a map of Item -> Quantity
-		Map<Integer, Integer> quantities = Arrays.asList(container.getItems()).stream()
+		Map<Integer, Long> quantities = Arrays.asList(container.getItems()).stream()
 			.filter(item -> item.getId() >= 0)
 			.filter(item -> item.getQuantity() > 0)
 			.filter(item -> item.getId() != ItemID.BANK_FILLER)
@@ -50,14 +50,14 @@ public abstract class ContainerNode extends TreeValue {
 				ItemComposition comp = client.getItemDefinition(item.getId());
 				// Check for placeholder
 				if (comp.getPlaceholderTemplateId() != -1) {
-					return Pair.of(comp.getPlaceholderId(), 0);
+					return Pair.of(comp.getPlaceholderId(), (long) 0);
 				}
 				// Check for note
 				if (comp.getNote() != -1) {
-					return Pair.of(comp.getLinkedNoteId(), item.getQuantity());
+					return Pair.of(comp.getLinkedNoteId(), (long) item.getQuantity());
 				}
 				// Return item
-				return Pair.of(item.getId(), item.getQuantity());
+				return Pair.of(item.getId(), (long) item.getQuantity());
 			})
 			.collect(Collectors.toMap(
 				p -> p.getLeft(),

@@ -12,7 +12,6 @@ import java.util.TreeSet;
 import org.junit.Test;
 
 import com.dzwnk.exporter.datasets.Diaries;
-import com.dzwnk.exporter.tree.TreeBranch;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
@@ -23,11 +22,8 @@ public class DiariesTest extends PluginTestBase {
 	private static final int TASKS = 492;
 	private static final String IRONMAN_TASK = "desert/medium/teleport_to_pollnivneach";
 
-	private final TreeBranch tree = Diaries.createTree();
-
 	private JsonObject readTree() {
-		tree.update(game.client);
-		return tree.toJson().getAsJsonObject();
+		return readOnce(new Diaries());
 	}
 
 	/** The finished tasks as "area/tier/task". */

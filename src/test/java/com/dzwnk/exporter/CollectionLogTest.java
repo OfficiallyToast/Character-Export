@@ -2,8 +2,6 @@ package com.dzwnk.exporter;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
 
 import java.util.Map;
 
@@ -15,12 +13,11 @@ import com.google.gson.JsonElement;
 import net.runelite.api.MenuAction;
 import net.runelite.api.ScriptEvent;
 import net.runelite.api.events.ScriptPreFired;
-import net.runelite.api.events.WidgetLoaded;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.VarPlayerID;
 import net.runelite.api.gameval.VarbitID;
 
-/** Uses a small made-up log: two bosses that share item 103, and a raid with an item the log shows as another. */
+/** Uses a small made-up log: two bosses that share item 103, and a raid with two items the game sends under other IDs. */
 public class CollectionLogTest extends PluginTestBase {
 	private static final int ITEM_SCRIPT = 4100;
 	private static final int BOSSES_ENUM = 2103;
@@ -36,9 +33,9 @@ public class CollectionLogTest extends PluginTestBase {
 		game.enums.put(RAIDS_ENUM, new FakeGameData(3));
 		addPage(1, "Kree'arra", 101, 102, 103);
 		addPage(2, "Zulrah", 103, 104);
-		addPage(3, "Chambers of Xeric", 105);
+		addPage(3, "Chambers of Xeric", 105, 106);
 		game.enums.put(REPLACEMENTS_ENUM, new FakeGameData().with(105, 205));
-		game.enums.put(ALTERNATIVES_ENUM, new FakeGameData().with(205, 305));
+		game.enums.put(ALTERNATIVES_ENUM, new FakeGameData().with(106, 306));
 		setCounts(3, 5);
 	}
 
@@ -55,11 +52,11 @@ public class CollectionLogTest extends PluginTestBase {
 
 	private void openLog() {
 		game.collectionLogOpen = true;
-		WidgetLoaded event = new WidgetLoaded();
-		event.setGroupId(InterfaceID.COLLECTION);
-		game.insideEvent = true;
-		plugin.onWidgetLoaded(event);
-		game.insideEvent = false;
+	}
+
+	private void closeLog() {
+		game.collectionLogOpen = false;
+		tick();
 	}
 
 	/** The game sends one of these per item, first when Search opens and also when a page is opened. */
@@ -77,19 +74,16 @@ public class CollectionLogTest extends PluginTestBase {
 		tick();
 		sendItem(101, 7);
 		sendItem(103, 2);
-		sendItem(105, 1);
-		ticks(3);
+		sendItem(205, 1);
+		closeLog();
 	}
 
-	/** The saved page as "id:quantity", or "null". */
+	/** The saved page as "id:quantity". */
 	private String savedPage(String tab, String page) {
-		JsonElement items = at(saved("collection_log"), tab, page);
-		if (items.isJsonNull()) {
-			return "null";
-		}
 		StringBuilder text = new StringBuilder();
-		for (JsonElement item : items.getAsJsonArray()) {
-			text.append(at(item, "id")).append(':').append(at(item, "quantity")).append(' ');
+		for (Map.Entry<String, JsonElement> item : at(saved("collection_log"), tab, page).getAsJsonObject().entrySet()) {
+			assertEquals(item.getKey(), at(item.getValue(), "id").getAsString());
+			text.append(item.getKey()).append(':').append(at(item.getValue(), "quantity")).append(' ');
 		}
 		return text.toString().trim();
 	}
@@ -102,6 +96,7 @@ public class CollectionLogTest extends PluginTestBase {
 	public void opensSearchOnceWithTheOnlyAllowedAction() {
 		login();
 		openLog();
+		tick();
 		assertEquals("Not while the log is loading", 0, game.menuActions);
 		tick();
 		assertEquals(1, game.menuActions);
@@ -118,7 +113,7 @@ public class CollectionLogTest extends PluginTestBase {
 		login();
 		game.collectionSearchOpen = true;
 		openLog();
-		ticks(2);
+		ticks(3);
 		assertEquals(0, game.menuActions);
 	}
 
@@ -126,79 +121,38 @@ public class CollectionLogTest extends PluginTestBase {
 	public void doesNothingIfTheLogClosesStraightAway() {
 		login();
 		openLog();
-		game.collectionLogOpen = false;
+		tick();
+		closeLog();
 		ticks(2);
 		assertEquals(0, game.menuActions);
 	}
 
 	@Test
-	public void savesFullRead() {
+	public void savesEveryItem() {
 		login();
 		openLog();
-		tick();
+		ticks(2);
 		sendItem(101, 7);
 		tick(); // Items can take more than one tick
 		sendItem(103, 2);
-		sendItem(105, 1);
-		ticks(3);
+		sendItem(205, 1); // What the game sends for 105
+		sendItem(306, 3); // The same for 106
 		logout();
 		assertEquals("101:7 102:0 103:2", savedPage("bosses", "kreearra"));
 		assertEquals("103:2 104:0", savedPage("bosses", "zulrah"));
-		assertEquals("Saved under the ID the log shows", "205:1", savedPage("raids", "chambers_of_xeric"));
-		assertFalse(at(saved("collection_log"), "synced_at").isJsonNull());
+		assertEquals("Saved under the ID of the real item", "105:1 106:3", savedPage("raids", "chambers_of_xeric"));
 	}
 
 	@Test
-	public void partialReadBeforeTheFirstFullOneStaysNull() {
-		login();
-		openLog();
-		tick();
-		sendItem(101, 1);
-		ticks(3);
-		logout();
-		assertEquals("null", savedPage("bosses", "kreearra"));
-		assertTrue(at(saved("collection_log"), "synced_at").isJsonNull());
-		assertEquals(3, savedCount("obtained"));
-	}
-
-	@Test
-	public void partialReadAfterwardsOnlyAdds() {
+	public void keepsSavedItemsAndAddsNewOnes() {
 		login();
 		readWholeLog();
-		logout();
-		String syncedAt = at(saved("collection_log"), "synced_at").getAsString();
-		login();
+		relog();
+		openLog();
 		sendItem(102, 4);
-		ticks(3);
+		closeLog();
 		logout();
 		assertEquals("101:7 102:4 103:2", savedPage("bosses", "kreearra"));
-		assertEquals(syncedAt, at(saved("collection_log"), "synced_at").getAsString());
-	}
-
-	@Test
-	public void nextFullReadReplacesEverything() {
-		login();
-		readWholeLog();
-		changeVarp(VarPlayerID.COLLECTION_COUNT, 1);
-		sendItem(305, 3); // The raid item's other ID
-		ticks(3);
-		logout();
-		assertEquals("101:0 102:0 103:0", savedPage("bosses", "kreearra"));
-		assertEquals("205:3", savedPage("raids", "chambers_of_xeric"));
-	}
-
-	@Test
-	public void newItemIsAddedWhilePlaying() {
-		login();
-		readWholeLog();
-		changeVarp(VarPlayerID.COLLECTION_COUNT, 4);
-		changeVarp(VarPlayerID.COLLECTION_OVERVIEW_LAST_ITEM0_DATE, 102); // A date, not an item ID
-		changeVarp(VarPlayerID.COLLECTION_OVERVIEW_LAST_ITEM0, 104);
-		changeVarp(VarPlayerID.COLLECTION_OVERVIEW_LAST_ITEM1, 101); // Already has 7
-		logout();
-		assertEquals("103:2 104:1", savedPage("bosses", "zulrah"));
-		assertEquals("101:7 102:0 103:2", savedPage("bosses", "kreearra"));
-		assertEquals(4, savedCount("obtained"));
 	}
 
 	@Test
@@ -208,22 +162,17 @@ public class CollectionLogTest extends PluginTestBase {
 		int actionsBefore = game.menuActions;
 		game.varbits.put(VarbitID.COLLECTION_POH_HOST_BOOK_OPEN, 1);
 		openLog();
-		ticks(2);
+		ticks(3);
 		for (int id : new int[]{101, 102, 103, 104, 205}) {
 			sendItem(id, 99);
 		}
-		changeVarp(VarPlayerID.COLLECTION_OVERVIEW_LAST_ITEM1, 102);
-		ticks(3);
 		logout();
 		assertEquals(actionsBefore, game.menuActions);
 		assertEquals("101:7 102:0 103:2", savedPage("bosses", "kreearra"));
 	}
 
 	@Test
-	public void keepsSavedCountsUntilTheGameSendsThem() {
-		login();
-		logout();
-		setCounts(0, 0);
+	public void savesTheCounts() {
 		login();
 		logout();
 		assertEquals(3, savedCount("obtained"));
@@ -235,18 +184,5 @@ public class CollectionLogTest extends PluginTestBase {
 		logout();
 		assertEquals(4, savedCount("obtained"));
 		assertEquals(6, savedCount("total"));
-	}
-
-	@Test
-	public void hopDropsHalfReadLog() {
-		login();
-		readWholeLog();
-		sendItem(101, 50);
-		startHop();
-		sendItem(101, 60);
-		finishHop();
-		ticks(4);
-		logout();
-		assertEquals("101:7 102:0 103:2", savedPage("bosses", "kreearra"));
 	}
 }

@@ -7,8 +7,8 @@ import static org.junit.Assert.assertTrue;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.attribute.FileTime;
 import java.time.Duration;
+import java.util.Locale;
 import java.util.concurrent.Future;
 import java.util.stream.Stream;
 
@@ -18,6 +18,7 @@ import net.runelite.api.GameState;
 import net.runelite.api.WorldType;
 import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.gameval.VarPlayerID;
+import net.runelite.client.config.RuneScapeProfileType;
 import net.runelite.client.events.ClientShutdown;
 
 /** When files are written, and what must never be. Uses quest points in account.json as an example value. */
@@ -31,49 +32,37 @@ public class SavingTest extends PluginTestBase {
 		login();
 	}
 
-	@Test
-	public void savesRightAfterLogin() throws IOException {
-		loginWithQuestPoints(10);
-		assertEquals(10, savedQuestPoints());
-		try (Stream<Path> files = Files.list(folder().resolve("Alice"))) {
-			assertTrue("Only finished files are left", files.allMatch(file -> file.toString().endsWith(".json")));
-		}
+	/** Logs in with a file that already has these quest points. */
+	private void loginWithSavedQuestPoints(int points) {
+		loginWithQuestPoints(points);
+		relog();
 	}
 
 	@Test
 	public void savesEveryFiveMinutes() {
 		assertEquals(Duration.ofMinutes(5), plugin.getConfig().exportFrequency().getInterval());
-		loginWithQuestPoints(10);
+		loginWithSavedQuestPoints(10);
 		changeVarp(VarPlayerID.QP, 11);
 
 		setMinutesSinceSave("account", 4);
-		tick();
-		waitForFiles();
+		tickUntilSaveCheck();
 		assertEquals(10, savedQuestPoints());
 
 		setMinutesSinceSave("account", 6);
-		tick();
-		waitForFiles();
+		tickUntilSaveCheck();
 		assertEquals(11, savedQuestPoints());
 	}
 
 	@Test
-	public void savesOnLogout() {
+	public void savesOnLogout() throws IOException {
 		loginWithQuestPoints(10);
 		changeVarp(VarPlayerID.QP, 11);
 		logout();
 		assertEquals(11, savedQuestPoints());
-	}
-
-	@Test
-	public void doesNotRewriteUnchangedFiles() throws IOException {
-		loginWithQuestPoints(10);
-		logout();
-		FileTime longAgo = FileTime.fromMillis(1_000_000_000_000L);
-		Files.setLastModifiedTime(path("account"), longAgo);
-		login();
-		logout();
-		assertEquals(longAgo, Files.getLastModifiedTime(path("account")));
+		try (Stream<Path> files = Files.list(path("account").getParent())) {
+			assertTrue("Only finished files are left", files.allMatch(file ->
+				Files.isRegularFile(file) && !file.getFileName().toString().startsWith(".")));
+		}
 	}
 
 	@Test
@@ -92,30 +81,53 @@ public class SavingTest extends PluginTestBase {
 	public void quickRelogLoadsTheLastSave() {
 		login();
 		changeContainer(InventoryID.BANK, item(5, 1));
+		tick();
 		changeGameState(GameState.LOGIN_SCREEN); // Doesn't wait for the file to be written
+		game.containers.clear();
 		login();
 		changeContainer(InventoryID.INV, item(6, 1));
 		logout();
-		assertEquals(1, at(saved("items"), "bank", "items").getAsJsonArray().size());
+		assertEquals(1, at(saved("items"), "bank", "items").getAsJsonObject().size());
 	}
 
 	@Test
 	public void normalHopKeepsGoing() {
-		loginWithQuestPoints(10);
+		loginWithSavedQuestPoints(10);
 		startHop();
 		changeVarp(VarPlayerID.QP, 11);
 		finishHop();
+		waitForFiles();
 		assertEquals("Hopping doesn't save early", 10, savedQuestPoints());
 		logout();
 		assertEquals("Changes during the hop are caught up on", 11, savedQuestPoints());
 	}
 
 	@Test
-	public void hopToSpecialWorldSavesOnlyTheNormalValues() {
+	public void leaguesHaveTheirOwnFiles() {
 		loginWithQuestPoints(10);
 		changeVarp(VarPlayerID.QP, 11);
+		tick();
 		startHop();
 		game.worldTypes.add(WorldType.SEASONAL);
+		changeVarp(VarPlayerID.QP, 998);
+		finishHop();
+		assertEquals(11, savedQuestPoints());
+
+		changeVarp(VarPlayerID.QP, 999);
+		logout();
+		assertEquals(11, savedQuestPoints());
+		// RuneLite decides the league's name, and changes it for each new league
+		String league = RuneScapeProfileType.getCurrent(game.client).name().toLowerCase(Locale.ROOT);
+		assertEquals(999, at(saved(league, "account"), "quest_points").getAsInt());
+	}
+
+	@Test
+	public void hopToBetaWorldSavesOnlyTheNormalValues() {
+		loginWithQuestPoints(10);
+		changeVarp(VarPlayerID.QP, 11);
+		tick();
+		startHop();
+		game.worldTypes.add(WorldType.BETA_WORLD);
 		changeVarp(VarPlayerID.QP, 999);
 		finishHop();
 		assertEquals(11, savedQuestPoints());
@@ -127,18 +139,18 @@ public class SavingTest extends PluginTestBase {
 	}
 
 	@Test
-	public void ignoresLoginToSpecialWorld() {
-		game.worldTypes.add(WorldType.SEASONAL);
-		game.gameState = GameState.LOGGED_IN;
+	public void ignoresLoginToBetaWorld() {
+		game.worldTypes.add(WorldType.BETA_WORLD);
 		game.varps.put(VarPlayerID.QP, 999);
+		login();
 		ticks(5);
 		logout();
-		assertFalse(Files.exists(path("account")));
+		assertFalse(Files.exists(folder().resolve("Alice")));
 	}
 
 	@Test
 	public void retriesFailedWrite() throws IOException {
-		loginWithQuestPoints(10);
+		loginWithSavedQuestPoints(10);
 		// A folder with something in it can't be replaced by a file
 		Files.delete(path("account"));
 		Files.createDirectory(path("account"));
@@ -146,13 +158,12 @@ public class SavingTest extends PluginTestBase {
 
 		changeVarp(VarPlayerID.QP, 11);
 		setMinutesSinceSave("account", 6);
-		tick();
-		waitForFiles();
-		assertFalse(dataset("account").getLastWrite().join());
+		tickUntilSaveCheck();
+		assertTrue(Files.isDirectory(path("account")));
 
 		Files.delete(blocker);
 		Files.delete(path("account"));
-		logout();
+		tickUntilSaveCheck(); // Without waiting another five minutes
 		assertEquals(11, savedQuestPoints());
 	}
 
@@ -169,6 +180,7 @@ public class SavingTest extends PluginTestBase {
 	public void replacesOldFormat() throws IOException {
 		writeAccountFile("{\"exported_at\": \"x\", \"data\": {\"quest_points\": 3}}");
 		loginWithQuestPoints(10);
+		logout();
 		assertEquals(10, savedQuestPoints());
 	}
 
@@ -176,6 +188,7 @@ public class SavingTest extends PluginTestBase {
 	public void replacesBrokenFile() throws IOException {
 		writeAccountFile("{oops");
 		loginWithQuestPoints(10);
+		logout();
 		assertEquals(10, savedQuestPoints());
 	}
 
@@ -188,9 +201,10 @@ public class SavingTest extends PluginTestBase {
 	public void clientShutdownWaitsForEveryFile() throws Exception {
 		loginWithQuestPoints(10);
 		changeVarp(VarPlayerID.QP, 11);
+		tick();
 		ClientShutdown event = new ClientShutdown();
 		plugin.onClientShutdown(event);
-		assertEquals(plugin.datasets.size(), event.getTasks().size());
+		assertEquals(1, event.getTasks().size()); // One task writes every file
 		for (Future<?> task : event.getTasks()) {
 			task.get();
 		}
@@ -201,6 +215,7 @@ public class SavingTest extends PluginTestBase {
 	public void turningThePluginOffAndOnKeepsWorking() throws IOException {
 		loginWithQuestPoints(10);
 		changeVarp(VarPlayerID.QP, 11);
+		tick();
 		plugin.shutDown();
 		waitForFiles();
 		assertEquals(11, savedQuestPoints());

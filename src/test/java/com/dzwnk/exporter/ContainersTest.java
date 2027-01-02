@@ -5,6 +5,7 @@ import static org.junit.Assert.assertTrue;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.util.Map;
 
 import org.junit.Test;
 
@@ -17,14 +18,12 @@ import net.runelite.api.gameval.ItemID;
 public class ContainersTest extends PluginTestBase {
 	/** The saved items as "id:quantity", such as "5:12 8:0". */
 	private String savedItems(String container) {
-		JsonElement items = at(saved("items"), container);
-		if (items.isJsonObject()) {
-			items = at(items, "items");
-		}
 		StringBuilder text = new StringBuilder();
-		for (JsonElement item : items.getAsJsonArray()) {
-			assertEquals("item" + at(item, "id"), at(item, "name").getAsString());
-			text.append(at(item, "id")).append(':').append(at(item, "quantity")).append(' ');
+		for (Map.Entry<String, JsonElement> entry : at(saved("items"), container, "items").getAsJsonObject().entrySet()) {
+			JsonElement item = entry.getValue();
+			assertEquals(entry.getKey(), at(item, "id").getAsString());
+			assertEquals("item" + entry.getKey(), at(item, "name").getAsString());
+			text.append(entry.getKey()).append(':').append(at(item, "quantity")).append(' ');
 		}
 		return text.toString().trim();
 	}
@@ -38,6 +37,7 @@ public class ContainersTest extends PluginTestBase {
 		game.containers.put(InventoryID.INV, container(item(5, 1), item(-1, 0), item(5, 1), item(FakeClient.noteOf(5), 10)));
 		game.containers.put(InventoryID.WORN, container(item(6, 1)));
 		login();
+		logout();
 		assertEquals("Stacks and notes of one item are added up", "5:12", savedItems("inventory"));
 		assertEquals("6:1", savedItems("equipment"));
 	}
@@ -47,13 +47,14 @@ public class ContainersTest extends PluginTestBase {
 	public void missingInventoryAtLoginMeansEmpty() throws IOException {
 		Files.createDirectories(path("items").getParent());
 		Files.writeString(path("items"), "{\"version\": 2, \"exported_at\": \"x\", \"data\": {"
-			+ "\"inventory\": [{\"id\": 5, \"name\": \"item5\", \"quantity\": 1}],"
-			+ "\"bank\": {\"seen_at\": \"y\", \"items\": [{\"id\": 6, \"name\": \"item6\", \"quantity\": 9}]}}}");
+			+ "\"inventory\": {\"last_seen\": \"y\", \"items\": {\"5\": {\"id\": 5, \"name\": \"item5\", \"quantity\": 1}}},"
+			+ "\"bank\": {\"last_seen\": \"y\", \"items\": {\"6\": {\"id\": 6, \"name\": \"item6\", \"quantity\": 9}}}}}");
 		login();
+		logout();
 		assertEquals("", savedItems("inventory"));
 		assertEquals("", savedItems("equipment"));
 		assertEquals("The bank just hasn't been opened yet", "6:9", savedItems("bank"));
-		assertEquals("y", at(saved("items"), "bank", "seen_at").getAsString());
+		assertEquals("y", at(saved("items"), "bank", "last_seen").getAsString());
 	}
 
 	@Test
@@ -68,6 +69,7 @@ public class ContainersTest extends PluginTestBase {
 	@Test
 	public void containersAreNullUntilOpened() {
 		login();
+		logout();
 		for (String container : new String[]{"bank", "seed_vault", "looting_bag", "group_storage"}) {
 			assertTrue(container, isNull(container));
 		}
@@ -93,12 +95,20 @@ public class ContainersTest extends PluginTestBase {
 	public void bankPlaceholdersAreZeroAndFillersAreSkipped() {
 		login();
 		changeContainer(InventoryID.BANK,
-			item(7, Integer.MAX_VALUE), item(FakeClient.noteOf(7), 5),
+			item(7, 2), item(FakeClient.noteOf(7), 5),
 			item(FakeClient.placeholderOf(8), 1),
 			item(9, 3), item(FakeClient.placeholderOf(9), 1),
 			item(ItemID.BANK_FILLER, 1), item(-1, 0));
 		logout();
-		assertEquals("7:2147483652 8:0 9:3", savedItems("bank"));
+		assertEquals("7:7 8:0 9:3", savedItems("bank"));
+	}
+
+	@Test
+	public void addsUpPastTheLargestStack() {
+		login();
+		changeContainer(InventoryID.INV, item(7, 5), item(FakeClient.noteOf(7), Integer.MAX_VALUE));
+		logout();
+		assertEquals("7:2147483652", savedItems("inventory"));
 	}
 
 	@Test
@@ -110,7 +120,7 @@ public class ContainersTest extends PluginTestBase {
 		changeContainer(InventoryID.INV, item(7, 1));
 		logout();
 		assertEquals("7:1", savedItems("inventory"));
-		assertEquals("Same items and seen_at", before, saved("items").get("bank").toString());
+		assertEquals("Same items and last_seen", before, saved("items").get("bank").toString());
 
 		login();
 		changeContainer(InventoryID.BANK, item(8, 1));
@@ -125,15 +135,16 @@ public class ContainersTest extends PluginTestBase {
 		changeContainer(InventoryID.LOOTING_BAG);
 		logout();
 		assertEquals("", savedItems("looting_bag"));
-		assertTrue(at(saved("items"), "looting_bag").getAsJsonObject().has("seen_at"));
+		assertTrue(at(saved("items"), "looting_bag").getAsJsonObject().has("last_seen"));
 	}
 
 	@Test
-	public void ignoresBankOnSpecialWorld() {
+	public void ignoresBankOnBetaWorld() {
 		login();
 		changeContainer(InventoryID.BANK, item(5, 1));
+		tick();
 		startHop();
-		game.worldTypes.add(WorldType.SEASONAL);
+		game.worldTypes.add(WorldType.BETA_WORLD);
 		changeContainer(InventoryID.BANK, item(5, 99));
 		finishHop();
 		changeContainer(InventoryID.BANK, item(5, 98));
@@ -149,6 +160,7 @@ public class ContainersTest extends PluginTestBase {
 		logout();
 		game.playerName = "Bob";
 		login();
+		logout();
 		assertTrue(isNull("bank"));
 	}
 }

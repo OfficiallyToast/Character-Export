@@ -12,16 +12,20 @@ import javax.swing.SwingUtilities;
 
 import org.junit.Test;
 
-/** The list of datasets in the sidebar. */
+/** The sidebar panel. */
 public class PanelTest extends PluginTestBase {
 	private List<String> shownTexts() throws Exception {
 		List<String> texts = new ArrayList<>();
-		SwingUtilities.invokeAndWait(() -> addTexts(plugin.panel, texts)); // Also waits for earlier updates
+		Container panel = (Container) getField(CharacterStateExporterPlugin.class, plugin, "panel");
+		SwingUtilities.invokeAndWait(() -> addTexts(panel, texts)); // Also waits for earlier updates
 		return texts;
 	}
 
 	private static void addTexts(Container container, List<String> texts) {
 		for (Component child : container.getComponents()) {
+			if (!child.isVisible()) {
+				continue;
+			}
 			if (child instanceof JLabel) {
 				texts.add(((JLabel) child).getText());
 			} else if (child instanceof Container) {
@@ -31,25 +35,12 @@ public class PanelTest extends PluginTestBase {
 	}
 
 	@Test
-	public void listsTheDatasetsAfterLogin() throws Exception {
-		assertEquals(List.of("Character Export", "Log in to see your data"), shownTexts());
+	public void asksToLogInOnlyWhileLoggedOut() throws Exception {
+		List<String> loggedOut = List.of("Character Exporter", "Login to begin exporting");
+		assertEquals(loggedOut, shownTexts());
 		login();
-		List<String> expected = List.of("Character Export", "Alice",
-			"Account", "Bosses", "Collection log", "Combat achievements", "Diaries", "Farming", "Items",
-			"Player owned house", "Points", "Quests", "Skills", "Slayer", "Storage", "Unlocks");
-		assertEquals(expected, shownTexts());
+		assertEquals(List.of("Character Exporter"), shownTexts());
 		logout();
-		assertEquals("Stays after logout", expected, shownTexts());
-	}
-
-	@Test
-	public void showsTheNewPlayerAfterSwitching() throws Exception {
-		login();
-		logout();
-		game.playerName = "Iron Bob";
-		login();
-		List<String> texts = shownTexts();
-		assertEquals("Iron Bob", texts.get(1));
-		assertEquals(2 + plugin.datasets.size(), texts.size());
+		assertEquals(loggedOut, shownTexts());
 	}
 }
