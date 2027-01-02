@@ -15,7 +15,7 @@ import character_export
 ROOT = Path(__file__).resolve().parents[1]
 EXAMPLES = ROOT / "examples"
 FIXTURES = EXAMPLES / "fixtures"
-JUNIPER = FIXTURES / "Juniper"
+JUNIPER = FIXTURES / "Juniper" / "standard"
 BUILD = ROOT / "build" / "examples"
 
 COINS = 995
@@ -46,9 +46,13 @@ class ReaderTests:
     def test_unowned_item_is_zero(self):
         self.assertEqual("bank 0 inventory 0 equipment 0 total 0".split(), self.count(JUNIPER, UNOWNED))
 
+    def test_leagues_are_separate(self):
+        self.assertEqual("bank unknown inventory 50 equipment 0 total unknown".split(),
+                         self.count(FIXTURES / "Juniper" / "demonic_pacts_league", COINS))
+
     def test_unopened_bank_is_unknown(self):
         self.assertEqual("bank unknown inventory 25 equipment 0 total unknown".split(),
-                         self.count(FIXTURES / "Iron Pebble", COINS))
+                         self.count(FIXTURES / "Iron Pebble" / "standard", COINS))
 
     def test_unusable_files_fail(self):
         document = json.loads((JUNIPER / "items.json").read_text(encoding="utf-8"))
@@ -57,7 +61,7 @@ class ReaderTests:
             "broken": "{oops",
             "other version": json.dumps({**document, "version": 3}),
             "no version": json.dumps({"data": document["data"]}),
-            "no bank": json.dumps({**document, "data": {"inventory": [], "equipment": []}}),
+            "no bank": json.dumps({**document, "data": {"inventory": None, "equipment": None}}),
         }
         for name, text in cases.items():
             with self.subTest(name), tempfile.TemporaryDirectory() as folder:
@@ -73,7 +77,8 @@ class PythonTest(ReaderTests, unittest.TestCase):
     command = [sys.executable, EXAMPLES / "character_export.py"]
 
     def test_accounts_and_load(self):
-        self.assertEqual(["Iron Pebble", "Juniper"], [folder.name for folder in character_export.accounts(FIXTURES)])
+        self.assertEqual([FIXTURES / "Iron Pebble" / "standard", FIXTURES / "Juniper" / "demonic_pacts_league", JUNIPER],
+                         character_export.accounts(FIXTURES))
         self.assertEqual("in_progress", character_export.load(JUNIPER, "quests")["dragon_slayer_ii"])
 
     def test_watcher(self):

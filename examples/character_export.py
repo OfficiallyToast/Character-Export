@@ -12,8 +12,8 @@ OWNED = ("bank", "inventory", "equipment")
 
 
 def accounts(root=ROOT):
-    """The folder of every exported account."""
-    return sorted(folder for folder in Path(root).iterdir() if folder.is_dir() and any(folder.glob("*.json")))
+    """Every folder with exported files, such as Juniper/standard. Leagues and Deadman have their own folders."""
+    return sorted(folder for folder in Path(root).glob("*/*") if folder.is_dir() and any(folder.glob("*.json")))
 
 
 def load(folder, name):
@@ -30,10 +30,11 @@ def count_item(folder, item_id):
     counts = {}
     for place in OWNED:
         container = items[place]
-        if isinstance(container, dict):
-            container = container["items"]  # The bank also has a seen_at time
-        counts[place] = None if container is None else sum(
-            item["quantity"] for item in container if item["id"] == item_id)
+        if container is None:
+            counts[place] = None
+            continue
+        item = container["items"].get(str(item_id))
+        counts[place] = item["quantity"] if item else 0
     return counts
 
 

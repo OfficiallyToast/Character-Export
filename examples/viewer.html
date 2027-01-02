@@ -70,15 +70,24 @@ const EXAMPLE = {
   version: VERSION,
   exported_at: '2026-12-26T17:30:00Z',
   data: {
-    inventory: [{id: 995, name: 'Coins', quantity: 200}, {id: 379, name: 'Lobster', quantity: 1}],
-    equipment: [{id: 1289, name: 'Rune sword', quantity: 1}],
+    inventory: {
+      last_seen: '2026-12-26T17:29:00Z',
+      items: {
+        379: {id: 379, name: 'Lobster', quantity: 1},
+        995: {id: 995, name: 'Coins', quantity: 200},
+      },
+    },
+    equipment: {
+      last_seen: '2026-12-26T17:29:00Z',
+      items: {1289: {id: 1289, name: 'Rune sword', quantity: 1}},
+    },
     bank: {
-      seen_at: '2026-12-26T17:08:00Z',
-      items: [
-        {id: 995, name: 'Coins', quantity: 1250400},
-        {id: 1289, name: 'Rune sword', quantity: 0},
-        {id: 444, name: 'Gold ore', quantity: 436},
-      ],
+      last_seen: '2026-12-26T17:08:00Z',
+      items: {
+        444: {id: 444, name: 'Gold ore', quantity: 436},
+        995: {id: 995, name: 'Coins', quantity: 1250400},
+        1289: {id: 1289, name: 'Rune sword', quantity: 0},
+      },
     },
     seed_vault: null,
     looting_bag: null,
@@ -112,15 +121,14 @@ function readPlaces(file) {
     if (container === null) {
       return {label, items: null};
     }
-    const items = Array.isArray(container) ? container : container.items;
-    if (!Array.isArray(items)) {
+    if (!container.items) {
       throw Error('The ' + label.toLowerCase() + ' could not be read.');
     }
-    return {label, items, seenAt: container.seen_at ?? file.exported_at};
+    return {label, items: Object.values(container.items), lastSeen: container.last_seen};
   });
 }
 
-function createCard({label, items, seenAt}) {
+function createCard({label, items, lastSeen}) {
   const card = element('article', '');
   card.append(element('b', label));
   if (items === null) {
@@ -129,7 +137,7 @@ function createCard({label, items, seenAt}) {
   } else {
     const owned = items.filter(item => item.quantity > 0).length;
     card.append(element('strong', owned.toLocaleString()), element('small', 'Different items'),
-      element('small', 'Seen ' + formatDate(seenAt)));
+      element('small', 'Seen ' + formatDate(lastSeen)));
   }
   return card;
 }

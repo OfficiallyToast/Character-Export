@@ -24,19 +24,19 @@ total 2147483852
 
 ### Python
 ```
-python examples/character_export.py examples/fixtures/Juniper 995
+python examples/character_export.py examples/fixtures/Juniper/standard 995
 ```
 ### Javascript
 ```
-node examples/character_export.js examples/fixtures/Juniper 995
+node examples/character_export.js examples/fixtures/Juniper/standard 995
 ```
 ### Rust
 ```
-cargo run --manifest-path examples/rust/Cargo.toml -- examples/fixtures/Juniper 995
+cargo run --manifest-path examples/rust/Cargo.toml -- examples/fixtures/Juniper/standard 995
 ```
 ### C++
 ```
-g++ -std=c++17 examples/count_item.cpp -o count_item && ./count_item examples/fixtures/Juniper 995
+g++ -std=c++17 examples/count_item.cpp -o count_item && ./count_item examples/fixtures/Juniper/standard 995
 ```
 ### All
 
@@ -46,13 +46,17 @@ installed.
 python examples/test_examples.py
 ```
 
-The real exported files are found at `.runelite/plugin-data/character-export/<player name>/` in your user folder.
+The real exported files are found at `.runelite/plugin-data/character-export/<player name>/<world type>/` in your user
+folder. Normal worlds use `standard`. Leagues and Deadman have their own folders, such as `demonic_pacts_league` and
+`deadman`, so their items never mix with your main game's.
 
 ## Important notes
 
 - Every file has a `version`, an `exported_at` time and the `data`. The readers stop if the version isn't 2.
 - `null` means the plugin hasn't seen the value yet. It doesn't mean 0 or empty.
 - An item with a quantity of 0 is a bank placeholder, so the player doesn't own it.
-- The bank, seed vault, looting bag and group storage have a `seen_at` time, as they only update when opened.
+- Items are stored by ID, such as `data.bank.items["995"].quantity`. An ID that isn't there means the player has none.
+- Every container has a `last_seen` time. The bank, seed vault, looting bag and group storage only update when opened, so
+  theirs can be old.
 - Group storage is shared, so be aware someone else may change it without an export being created.
 - Quantities can be larger than 2,147,483,647, so use a 64-bit number.

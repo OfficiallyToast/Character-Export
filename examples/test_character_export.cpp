@@ -12,13 +12,14 @@ int main()
 {
     namespace fs = std::filesystem;
     const fs::path fixtures = "examples/fixtures";
+    const fs::path juniper = fixtures / "Juniper" / "standard";
     const fs::path copy = fs::temp_directory_path() / "character-export-cpp-test";
     try {
-        check(character_export::accounts(fixtures).size() == 2, "accounts");
-        check(character_export::load(fixtures / "Juniper", "quests").at("dragon_slayer_ii") == "in_progress", "load");
+        check(character_export::accounts(fixtures).size() == 3, "accounts");
+        check(character_export::load(juniper, "quests").at("dragon_slayer_ii") == "in_progress", "load");
 
         fs::remove_all(copy);
-        fs::copy(fixtures / "Juniper", copy);
+        fs::copy(juniper, copy);
         character_export::Watcher watcher(copy);
         check(watcher.poll().size() == 2, "first poll gives every file");
         check(watcher.poll().empty(), "nothing changed");

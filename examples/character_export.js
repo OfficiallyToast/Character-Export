@@ -14,11 +14,16 @@ function exportedFiles(folder) {
     return fs.readdirSync(folder).filter(file => file.endsWith('.json')).sort();
 }
 
-/** The folder of every exported account. */
-function accounts(root = ROOT) {
-    return fs.readdirSync(root, {withFileTypes: true})
+function subfolders(folder) {
+    return fs.readdirSync(folder, {withFileTypes: true})
         .filter(entry => entry.isDirectory())
-        .map(entry => path.join(root, entry.name))
+        .map(entry => path.join(folder, entry.name));
+}
+
+/** Every folder with exported files, such as Juniper/standard. Leagues and Deadman have their own folders. */
+function accounts(root = ROOT) {
+    return subfolders(root)
+        .flatMap(subfolders)
         .filter(folder => exportedFiles(folder).length > 0)
         .sort();
 }
@@ -38,12 +43,7 @@ function countItem(folder, itemId) {
     const counts = {};
     for (const place of OWNED) {
         const container = items[place];
-        if (container === null) {
-            counts[place] = null;
-            continue;
-        }
-        const list = Array.isArray(container) ? container : container.items; // The bank also has a seen_at time
-        counts[place] = list.filter(item => item.id === itemId).reduce((sum, item) => sum + item.quantity, 0);
+        counts[place] = container === null ? null : container.items[itemId]?.quantity ?? 0;
     }
     return counts;
 }

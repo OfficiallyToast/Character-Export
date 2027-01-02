@@ -1,0 +1,20 @@
+{
+  "version": 2,
+  "exported_at": "2026-12-26T17:30:00Z",
+  "data": {
+    "inventory": {
+      "last_seen": "2026-12-26T17:29:00Z",
+      "items": {
+        "995": { "id": 995, "name": "Coins", "quantity": 50 }
+      }
+    },
+    "equipment": {
+      "last_seen": "2026-12-26T17:29:00Z",
+      "items": {}
+    },
+    "bank": null,
+    "seed_vault": null,
+    "looting_bag": null,
+    "group_storage": null
+  }
+}

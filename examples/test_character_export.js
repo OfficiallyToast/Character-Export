@@ -8,10 +8,14 @@ const vm = require('node:vm');
 const {accounts, load, Watcher} = require('./character_export.js');
 
 const fixtures = path.join(__dirname, 'fixtures');
-const juniper = path.join(fixtures, 'Juniper');
+const juniper = path.join(fixtures, 'Juniper', 'standard');
 
 function testReader() {
-    assert.deepEqual(accounts(fixtures).map(folder => path.basename(folder)), ['Iron Pebble', 'Juniper']);
+    assert.deepEqual(accounts(fixtures), [
+        path.join(fixtures, 'Iron Pebble', 'standard'),
+        path.join(fixtures, 'Juniper', 'demonic_pacts_league'),
+        juniper,
+    ]);
     assert.equal(load(juniper, 'quests').dragon_slayer_ii, 'in_progress');
 
     const copy = fs.mkdtempSync(path.join(os.tmpdir(), 'character-export-'));
@@ -76,7 +80,7 @@ async function testViewer() {
     page.search.oninput();
     assert.equal(page.rows.children.length, 2);
 
-    await open(fs.readFileSync(path.join(fixtures, 'Iron Pebble', 'items.json'), 'utf8'));
+    await open(fs.readFileSync(path.join(fixtures, 'Iron Pebble', 'standard', 'items.json'), 'utf8'));
     assert.equal(page.rows.children.length, 1);
 
     for (const bad of ['{oops', 'null', '{"version": 1, "data": {}}', '{"version": 2, "data": {"attack": {}}}',

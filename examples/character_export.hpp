@@ -26,13 +26,18 @@ inline std::vector<fs::path> exported_files(const fs::path& folder)
     return files;
 }
 
-/// The folder of every exported account. The root is .runelite/plugin-data/character-export in the user's home.
+/// Every folder with exported files, such as Juniper/standard. Leagues and Deadman have their own folders.
+/// The root is .runelite/plugin-data/character-export in the user's home.
 inline std::vector<fs::path> accounts(const fs::path& root)
 {
     std::vector<fs::path> folders;
-    for (const auto& entry : fs::directory_iterator(root))
-        if (entry.is_directory() && !exported_files(entry.path()).empty())
-            folders.push_back(entry.path());
+    for (const auto& player : fs::directory_iterator(root)) {
+        if (!player.is_directory())
+            continue;
+        for (const auto& world_type : fs::directory_iterator(player))
+            if (world_type.is_directory() && !exported_files(world_type.path()).empty())
+                folders.push_back(world_type.path());
+    }
     return folders;
 }
 
@@ -68,12 +73,9 @@ inline Count count_in(const json& container, int item_id)
 {
     if (container.is_null())
         return std::nullopt;
-    const json& items = container.is_array() ? container : container.at("items"); // The bank also has a seen_at time
-    std::uint64_t count = 0;
-    for (const auto& item : items)
-        if (item.at("id") == item_id)
-            count += item.at("quantity").get<std::uint64_t>();
-    return count;
+    const json& items = container.at("items");
+    const auto item = items.find(std::to_string(item_id));
+    return item == items.end() ? 0 : item->at("quantity").get<std::uint64_t>();
 }
 
 /// How many the player has in each place.
