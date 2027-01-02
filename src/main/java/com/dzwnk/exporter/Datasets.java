@@ -193,16 +193,16 @@ public class Datasets {
 					log.warn("IOException finding paths to save dataset for {}, {} and {}", dataset.getKey(), playerName, worldType, e);
 					continue;
 				}
-				JsonObject root = new JsonObject();
-				root.addProperty("version", VERSION);
-				root.addProperty("exported_at", Instant.now().toString());
-				root.add("data", dataset.toJson());
 				try {
+					JsonObject root = new JsonObject();
+					root.addProperty("version", VERSION);
+					root.addProperty("exported_at", Instant.now().toString());
+					root.add("data", dataset.toJson());
 					tempJsonPath.getParent().createDirectories();
 					tempJsonPath.write(gson.toJson(root));
 					tempJsonPath.moveTo(jsonPath, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
 					dataset.setLastSaved(Instant.now()); // Block saving right afterwards
-				} catch (IOException e) {
+				} catch (IOException | RuntimeException e) {
 					log.warn("IOException trying to save to {}", jsonPath.toString(), e);
 				}
 				try {
