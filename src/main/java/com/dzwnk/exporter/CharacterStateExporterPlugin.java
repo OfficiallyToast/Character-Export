@@ -37,6 +37,7 @@ import com.google.inject.Inject;
 import com.google.inject.Provides;
 
 import java.io.IOException;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 
@@ -94,7 +95,8 @@ public class CharacterStateExporterPlugin extends Plugin
 	private ClientToolbar clientToolbar;
 
 	// Dataset tracking
-	Optional<Datasets> datasets = Optional.empty();
+	@Getter
+	private Optional<Datasets> datasets = Optional.empty();
 
 	// UI Classes
 
@@ -177,11 +179,12 @@ public class CharacterStateExporterPlugin extends Plugin
 				resetDatasets(name, worldType);
 			}
 			datasets.ifPresent(datasets -> datasets.tick(getClient()));
+			panel.onGameTick();
 		});
 	}
 
-	private CompletableFuture<Void> clearDatasets() {
-		CompletableFuture<Void> future = datasets.map(datasets -> datasets.forceSaveAllDatasets()).orElse(CompletableFuture.completedFuture(null));
+	private CompletableFuture<Map<String, Boolean>> clearDatasets() {
+		CompletableFuture<Map<String, Boolean>> future = datasets.map(datasets -> datasets.forceSaveAllDatasets()).orElse(CompletableFuture.completedFuture(Map.of()));
 		datasets = Optional.empty();
 		panel.onLogout();
 		return future;
@@ -253,7 +256,7 @@ public class CharacterStateExporterPlugin extends Plugin
 
 	@Override
 	protected void startUp() {
-		panel = new ExporterPanel();
+		panel = new ExporterPanel(this);
 		addSidebarButton();
 	}
 

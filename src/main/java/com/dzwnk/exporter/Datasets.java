@@ -8,6 +8,8 @@ import java.nio.file.StandardCopyOption;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
@@ -100,6 +102,48 @@ public class Datasets {
 		datasets.forEach(dataset->dataset.tick(client));
 	}
 
+	private Optional<Instant> getLastSeenFromItems(String key) {
+		try {
+			JsonElement items = datasets.stream()
+				.filter(dataset -> dataset instanceof Items)
+				.findFirst()
+				.get()
+				.toJson();
+			JsonElement bank = items.getAsJsonObject().get(key);
+			JsonElement lastSeen = bank.getAsJsonObject().get("last_seen");
+			return Optional.of(Instant.parse(lastSeen.getAsString()));
+		} catch (RuntimeException e) {
+			// Something was structured wrong, assume not seen
+		}
+		return Optional.empty();
+	}
+
+	private Optional<Instant> getLastSeenFromCollectionLog() {
+		try {
+			JsonElement log = datasets.stream()
+				.filter(dataset -> dataset instanceof CollectionLog)
+				.findFirst()
+				.get()
+				.toJson();
+			JsonElement lastSeen = log.getAsJsonObject().get("last_seen");
+			return Optional.of(Instant.parse(lastSeen.getAsString()));
+		} catch (RuntimeException e) {
+			// Something was structured wrong, assume not seen
+		}
+		return Optional.empty();
+	}
+
+	/** When each thing the player has to open was last seen. Empty if it never was. */
+	public Map<LastSeen, Optional<Instant>> getLastSeen() {
+		LinkedHashMap<LastSeen, Optional<Instant>> map = new LinkedHashMap<>();
+		map.put(LastSeen.BANK, getLastSeenFromItems("bank"));
+		map.put(LastSeen.LOG, getLastSeenFromCollectionLog());
+		map.put(LastSeen.SEED_VAULT, getLastSeenFromItems("seed_vault"));
+		map.put(LastSeen.LOOTING_BAG, getLastSeenFromItems("looting_bag"));
+		map.put(LastSeen.GROUP_STORAGE, getLastSeenFromItems("group_storage"));
+		return map;
+	}
+
 	private Filepath getBasePath() throws IOException {	
 		return plugin.getBaseDirectory().joinSegment(playerName).joinSegment(worldType);
 	}
@@ -158,12 +202,13 @@ public class Datasets {
 		}, executor);
 	}
 
-	public CompletableFuture<Void> forceSaveAllDatasets() {
+	/** Returns whether each dataset was saved, by key. */
+	public CompletableFuture<Map<String, Boolean>> forceSaveAllDatasets() {
 		// Save with no limiting interval, essentially force a save if possible
 		return saveAllDatasets(Optional.empty());
 	}
 
-	public CompletableFuture<Void> saveAllDatasets() {
+	public CompletableFuture<Map<String, Boolean>> saveAllDatasets() {
 		// Save only if the interval has passed since the dataset was last saved
 		return saveAllDatasets(Optional.of(plugin
 			.getConfig()
@@ -172,14 +217,16 @@ public class Datasets {
 		));
 	}
 
-	private CompletableFuture<Void> saveAllDatasets(Optional<Duration> interval) {
+	private CompletableFuture<Map<String, Boolean>> saveAllDatasets(Optional<Duration> interval) {
 		boolean skipSaving = interval.map(i -> lastSaved.plus(i).minus(TIME_CHECK_LEEWAY).isAfter(Instant.now())).orElse(false);
 		if (skipSaving) {
-			return CompletableFuture.completedFuture(null);
+			return CompletableFuture.completedFuture(Map.of());
 		} else {
-			return CompletableFuture.runAsync(()->{
+			return CompletableFuture.supplyAsync(()->{
+				Map<String, Boolean> saved = new LinkedHashMap<>();
 				for (Dataset dataset : datasets) {
 					if (dataset.isSkipSaving()) {
+						saved.put(dataset.getKey(), false);
 						continue;
 					}
 					Filepath tempJsonPath;
@@ -189,6 +236,7 @@ public class Datasets {
 						jsonPath = getJsonPath(dataset.getKey());
 					} catch (IOException e) {
 						log.warn("IOException finding paths to save dataset for {}, {} and {}", dataset.getKey(), playerName, worldType, e);
+						saved.put(dataset.getKey(), false);
 						continue;
 					}
 					try {
@@ -199,8 +247,10 @@ public class Datasets {
 						tempJsonPath.getParent().createDirectories();
 						tempJsonPath.write(gson.toJson(root));
 						tempJsonPath.moveTo(jsonPath, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+						saved.put(dataset.getKey(), true);
 					} catch (IOException | RuntimeException e) {
 						log.warn("IOException trying to save to {}", jsonPath.toString(), e);
+						saved.put(dataset.getKey(), false);
 					}
 					try {
 						tempJsonPath.deleteIfExists();
@@ -210,6 +260,7 @@ public class Datasets {
 					}
 				}
 				lastSaved = Instant.now();
+				return saved;
 			}, executor);
 		}
 	}

@@ -202,7 +202,7 @@ public abstract class PluginTestBase {
 		try {
 			Field lastSaved = Datasets.class.getDeclaredField("lastSaved");
 			lastSaved.setAccessible(true);
-			lastSaved.set(plugin.datasets.orElseThrow(), Instant.now().minus(time));
+			lastSaved.set(plugin.getDatasets().orElseThrow(), Instant.now().minus(time));
 		} catch (ReflectiveOperationException e) {
 			throw new AssertionError(e);
 		}
