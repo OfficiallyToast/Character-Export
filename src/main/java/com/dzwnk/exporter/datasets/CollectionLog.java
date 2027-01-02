@@ -2,13 +2,17 @@ package com.dzwnk.exporter.datasets;
 
 import static com.dzwnk.exporter.tree.Tree.*;
 
+import java.time.Instant;
 import java.util.Optional;
 
+import com.dzwnk.exporter.tree.ChangeEvent;
 import com.dzwnk.exporter.tree.TreeBranch;
 import com.dzwnk.exporter.tree.TreeEntry;
+import com.dzwnk.exporter.tree.TreeValue;
 import com.dzwnk.exporter.tree.script.ScriptPreFiredNode;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
 
 import net.runelite.api.Client;
 import net.runelite.api.MenuAction;
@@ -18,7 +22,6 @@ import net.runelite.api.gameval.VarPlayerID;
 import net.runelite.api.gameval.VarbitID;
 import net.runelite.api.widgets.Widget;
 
-/** Pages are read from the game's own data, so new ones appear after a game update. */
 public class CollectionLog extends Dataset {
 	// RuneLite has no names for these IDs. Each enum lists a tab's pages as struct IDs
 	private static final int BOSSES_ENUM = 2103;
@@ -33,14 +36,14 @@ public class CollectionLog extends Dataset {
 	/** Call on the client thread. */
 	public CollectionLog(Client client) {
 		super("collection_log",
-			varpNumber("obtained", VarPlayerID.COLLECTION_COUNT),
-			varpNumber("total", VarPlayerID.COLLECTION_COUNT_MAX),
-			tab(client, "bosses", BOSSES_ENUM),
-			tab(client, "raids", RAIDS_ENUM),
-			tab(client, "clues", CLUES_ENUM),
-			tab(client, "minigames", MINIGAMES_ENUM),
-			tab(client, "other", OTHER_ENUM)
-		);
+				varpNumber("obtained", VarPlayerID.COLLECTION_COUNT),
+				varpNumber("total", VarPlayerID.COLLECTION_COUNT_MAX),
+				tab(client, "bosses", BOSSES_ENUM),
+				tab(client, "raids", RAIDS_ENUM),
+				tab(client, "clues", CLUES_ENUM),
+				tab(client, "minigames", MINIGAMES_ENUM),
+				tab(client, "other", OTHER_ENUM),
+				entry("last_seen", new LastSeenNode()));
 	}
 
 	private static boolean pohLogOpen(Client client) {
@@ -155,6 +158,32 @@ public class CollectionLog extends Dataset {
 					needsUpdate();
 				}
 			}
+		}
+	}
+
+	private static class LastSeenNode extends TreeValue {
+		// Search is pressed on the 2nd tick and the items can arrive a little later
+		private static final int TICKS_TO_FINISH_READING = 2;
+		private int openFor = 0;
+
+		@Override
+		public void onChange(ChangeEvent event) {
+		}
+
+		@Override
+		public synchronized void tick(Client client) {
+			openFor = getOwnLogIfShown(client).isPresent() ? openFor + 1 : 0;
+			if (openFor >= TICKS_TO_FINISH_READING) {
+				needsUpdate();
+			}
+			super.tick(client);
+		}
+
+		@Override
+		public Optional<JsonElement> updateJson(Client client) {
+			return openFor >= TICKS_TO_FINISH_READING
+					? Optional.of(new JsonPrimitive(Instant.now().toString()))
+					: Optional.empty(); // Keeps the last time
 		}
 	}
 }
