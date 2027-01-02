@@ -91,7 +91,7 @@ public class Datasets {
 		if (client.getTickCount() % 100 == 0) {
 			saveAllDatasets();
 		}
-		datasets.forEach(dataset->dataset.tick(client, tick));
+		datasets.forEach(dataset->dataset.tick(client));
 	}
 
 	private Filepath getBasePath() throws IOException {	
