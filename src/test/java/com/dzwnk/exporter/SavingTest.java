@@ -44,11 +44,21 @@ public class SavingTest extends PluginTestBase {
 		loginWithSavedQuestPoints(10);
 		changeVarp(VarPlayerID.QP, 11);
 
-		setMinutesSinceSave("account", 4);
+		setTimeSinceSave(Duration.ofMinutes(4));
 		tickUntilSaveCheck();
 		assertEquals(10, savedQuestPoints());
 
-		setMinutesSinceSave("account", 6);
+		setTimeSinceSave(Duration.ofMinutes(6));
+		tickUntilSaveCheck();
+		assertEquals(11, savedQuestPoints());
+	}
+
+	@Test
+	public void savesWhenTheCheckIsSlightlyEarly() {
+		loginWithSavedQuestPoints(10);
+		changeVarp(VarPlayerID.QP, 11);
+		tick();
+		setTimeSinceSave(Duration.ofMinutes(5).minusSeconds(10));
 		tickUntilSaveCheck();
 		assertEquals(11, savedQuestPoints());
 	}
@@ -157,13 +167,14 @@ public class SavingTest extends PluginTestBase {
 		Path blocker = Files.createFile(path("account").resolve("blocker"));
 
 		changeVarp(VarPlayerID.QP, 11);
-		setMinutesSinceSave("account", 6);
+		setTimeSinceSave(Duration.ofMinutes(6));
 		tickUntilSaveCheck();
 		assertTrue(Files.isDirectory(path("account")));
 
 		Files.delete(blocker);
 		Files.delete(path("account"));
-		tickUntilSaveCheck(); // Without waiting another five minutes
+		setTimeSinceSave(Duration.ofMinutes(6));
+		tickUntilSaveCheck();
 		assertEquals(11, savedQuestPoints());
 	}
 

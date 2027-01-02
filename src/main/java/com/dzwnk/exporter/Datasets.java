@@ -47,12 +47,14 @@ public class Datasets {
 			.build()
 	);
 	private static final int VERSION = 2;
+	private static final Duration TIME_CHECK_LEEWAY = Duration.ofSeconds(30);
 	private CharacterStateExporterPlugin plugin;
 	private ArrayList<Dataset> datasets = new ArrayList<>();
 	private String playerName;
 	private String worldType;
 	private Gson gson;
 	private CompletableFuture<Void> loadedJsons;
+	private volatile Instant lastSaved = Instant.now();
 	
 	public Datasets(CharacterStateExporterPlugin plugin, String playerName, String worldType) {
 		this.plugin = plugin;
@@ -171,47 +173,44 @@ public class Datasets {
 	}
 
 	private CompletableFuture<Void> saveAllDatasets(Optional<Duration> interval) {
-		return CompletableFuture.runAsync(()->{
-			for (Dataset dataset : datasets) {
-				if (dataset.isSkipSaving()) {
-					continue;
+		boolean skipSaving = interval.map(i -> lastSaved.plus(i).minus(TIME_CHECK_LEEWAY).isAfter(Instant.now())).orElse(false);
+		if (skipSaving) {
+			return CompletableFuture.completedFuture(null);
+		} else {
+			return CompletableFuture.runAsync(()->{
+				for (Dataset dataset : datasets) {
+					if (dataset.isSkipSaving()) {
+						continue;
+					}
+					Filepath tempJsonPath;
+					Filepath jsonPath;
+					try {
+						tempJsonPath = getTempJsonPath(dataset.getKey());
+						jsonPath = getJsonPath(dataset.getKey());
+					} catch (IOException e) {
+						log.warn("IOException finding paths to save dataset for {}, {} and {}", dataset.getKey(), playerName, worldType, e);
+						continue;
+					}
+					try {
+						JsonObject root = new JsonObject();
+						root.addProperty("version", VERSION);
+						root.addProperty("exported_at", Instant.now().toString());
+						root.add("data", dataset.toJson());
+						tempJsonPath.getParent().createDirectories();
+						tempJsonPath.write(gson.toJson(root));
+						tempJsonPath.moveTo(jsonPath, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+					} catch (IOException | RuntimeException e) {
+						log.warn("IOException trying to save to {}", jsonPath.toString(), e);
+					}
+					try {
+						tempJsonPath.deleteIfExists();
+					} catch (IOException e) {
+						log.warn("IOException trying delete {}", tempJsonPath.toString(), e);
+						continue;
+					}
 				}
-				// Only skip saving if an interval exists and was recent enough
-				boolean skipSaving = interval
-					.map(i -> dataset.getLastSaved().plus(i).isAfter(Instant.now()))
-					.orElse(false);
-				if (skipSaving) {
-					// It is too soon to save again
-					continue;
-				}
-				Filepath tempJsonPath;
-				Filepath jsonPath;
-				try {
-					tempJsonPath = getTempJsonPath(dataset.getKey());
-					jsonPath = getJsonPath(dataset.getKey());
-				} catch (IOException e) {
-					log.warn("IOException finding paths to save dataset for {}, {} and {}", dataset.getKey(), playerName, worldType, e);
-					continue;
-				}
-				try {
-					JsonObject root = new JsonObject();
-					root.addProperty("version", VERSION);
-					root.addProperty("exported_at", Instant.now().toString());
-					root.add("data", dataset.toJson());
-					tempJsonPath.getParent().createDirectories();
-					tempJsonPath.write(gson.toJson(root));
-					tempJsonPath.moveTo(jsonPath, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-					dataset.setLastSaved(Instant.now()); // Block saving right afterwards
-				} catch (IOException | RuntimeException e) {
-					log.warn("IOException trying to save to {}", jsonPath.toString(), e);
-				}
-				try {
-					tempJsonPath.deleteIfExists();
-				} catch (IOException e) {
-					log.warn("IOException trying delete {}", tempJsonPath.toString(), e);
-					continue;
-				}
-			}
-		}, executor);
+				lastSaved = Instant.now();
+			}, executor);
+		}
 	}
 }

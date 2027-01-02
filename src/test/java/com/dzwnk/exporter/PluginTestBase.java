@@ -197,15 +197,15 @@ public abstract class PluginTestBase {
 		return new Item(id, quantity);
 	}
 
-	/** Pretends the file was last saved this long ago. */
-	void setMinutesSinceSave(String file, int minutes) {
-		dataset(file).setLastSaved(Instant.now().minus(Duration.ofMinutes(minutes)));
-	}
-
-	@SuppressWarnings("unchecked")
-	private Dataset dataset(String file) {
-		List<Dataset> datasets = (List<Dataset>) getField(Datasets.class, plugin.datasets.orElseThrow(), "datasets");
-		return datasets.stream().filter(dataset -> dataset.getKey().equals(file)).findFirst().orElseThrow();
+	/** Pretends the files were last saved this long ago. */
+	void setTimeSinceSave(Duration time) {
+		try {
+			Field lastSaved = Datasets.class.getDeclaredField("lastSaved");
+			lastSaved.setAccessible(true);
+			lastSaved.set(plugin.datasets.orElseThrow(), Instant.now().minus(time));
+		} catch (ReflectiveOperationException e) {
+			throw new AssertionError(e);
+		}
 	}
 
 	/** Reads a new dataset once, without the rest of the plugin. */
