@@ -8,14 +8,18 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 
+import org.apache.commons.text.WordUtils;
+
 import net.runelite.client.ui.PluginPanel;
 
-/** Lists the player's datasets in the sidebar. */
+/** Shows who is being exported in the sidebar. */
 class ExporterPanel extends PluginPanel {
 	private static final String LOGGED_OUT_KEY = "logged_out";
 	private static final String LOGGED_IN_KEY = "logged_in";
 	private final CardLayout loginLayout = new CardLayout();
 	private final JPanel loginData = new JPanel(loginLayout);
+	private final JLabel playerNameLabel = new JLabel();
+	private final JLabel worldTypeLabel = new JLabel();
 
 	ExporterPanel() {
 		setLayout(new BorderLayout());
@@ -34,8 +38,10 @@ class ExporterPanel extends PluginPanel {
 
 	private final JPanel createLoggedInPanel() {
 		final JPanel loggedInPanel = new JPanel();
-		final GridLayout loggedInLayout = new GridLayout();
+		final GridLayout loggedInLayout = new GridLayout(0, 1); // One label per row
 		loggedInPanel.setLayout(loggedInLayout);
+		loggedInPanel.add(playerNameLabel);
+		loggedInPanel.add(worldTypeLabel);
 		return loggedInPanel;
 	}
 
@@ -43,7 +49,12 @@ class ExporterPanel extends PluginPanel {
 		SwingUtilities.invokeLater(() -> loginLayout.show(loginData, LOGGED_OUT_KEY));
 	}
 
-	void onLogin(String playerName) {
-		SwingUtilities.invokeLater(() -> loginLayout.show(loginData, LOGGED_IN_KEY));
+	void onLogin(String playerName, String worldType) {
+		SwingUtilities.invokeLater(() -> {
+			playerNameLabel.setText(playerName);
+			// Such as "Demonic Pacts League" for demonic_pacts_league
+			worldTypeLabel.setText(WordUtils.capitalize(worldType.replace('_', ' ')));
+			loginLayout.show(loginData, LOGGED_IN_KEY);
+		});
 	}
 }

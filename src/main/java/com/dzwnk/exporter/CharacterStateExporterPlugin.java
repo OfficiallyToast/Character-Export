@@ -191,7 +191,7 @@ public class CharacterStateExporterPlugin extends Plugin
 		clearDatasets();
 		// Create new Datasets with current player name and world type
 		datasets = Optional.of(new Datasets(this, playerName, worldType));
-		panel.onLogin(playerName);
+		panel.onLogin(playerName, worldType);
 	}
 
 	private Optional<String> getPlayerName() {

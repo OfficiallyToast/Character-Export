@@ -7,6 +7,7 @@ import java.util.Set;
 
 import com.dzwnk.exporter.runelite.GameDataWrapper;
 import com.dzwnk.exporter.tree.composite.CompositeNode;
+import com.dzwnk.exporter.tree.varbit.VarbitNumberNode;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
@@ -150,13 +151,13 @@ public class Storage extends Dataset {
 						entry("secateurs", new SplitCountNode(VarbitID.FARMING_TOOLS_SECATEURS, VarbitID.FARMING_TOOLS_EXTRASECATEURS, 2)),
 						varbitFlag("secateurs_are_magic", VarbitID.FARMING_TOOLS_FAIRYSECATEURS),
 						entry("gardening_trowel", new SplitCountNode(VarbitID.FARMING_TOOLS_TROWEL, VarbitID.FARMING_TOOLS_EXTRATROWELS, 2)),
-						varbitNumber("watering_can", VarbitID.FARMING_TOOLS_WATERINGCAN),
+						entry("watering_can", new WateringCanNode()),
 						entry("bucket", new BucketCountNode()),
 						entry("compost", new SplitCountNode(VarbitID.FARMING_TOOLS_COMPOST, VarbitID.FARMING_TOOLS_EXTRACOMPOST, 256)),
 						entry("supercompost", new SplitCountNode(VarbitID.FARMING_TOOLS_SUPERCOMPOST,VarbitID.FARMING_TOOLS_EXTRASUPERCOMPOST, 256)),
 						varbitNumber("ultracompost", VarbitID.FARMING_TOOLS_ULTRACOMPOST),
 						varbitNumber("plant_cure", VarbitID.FARMING_TOOLS_PLANTCURE),
-						varbitNumber("bottomless_bucket_type", VarbitID.FARMING_TOOLS_BOTTOMLESS_BUCKET_TYPE),
+						entry("bottomless_bucket_type", new BottomlessBucketNode()),
 						varbitNumber("bottomless_bucket_quantity", VarbitID.FARMING_TOOLS_BOTTOMLESS_BUCKET_QUANTITY)),
 				array("rune_pouch",
 						new RunePouchSlotNode(VarbitID.RUNE_POUCH_TYPE_1, VarbitID.RUNE_POUCH_QUANTITY_1),
@@ -251,6 +252,58 @@ public class Storage extends Dataset {
 			return Optional.of(new JsonPrimitive(client.getVarbitValue(VARB_BASE)
 					+ client.getVarbitValue(VARB_EXTRA) * 32
 					+ client.getVarbitValue(VARB_EXTRA_2) * 256));
+		}
+	}
+
+	private static class WateringCanNode extends VarbitNumberNode {
+		public WateringCanNode() {
+			super(VarbitID.FARMING_TOOLS_WATERINGCAN);
+		}
+
+		@Override
+		public Optional<JsonElement> updateJson(Client client) {
+			final int val = client.getVarbitValue(varbit);
+			switch(val) {
+				case 0:
+					return Optional.of(JsonNull.INSTANCE);
+				case 1:
+				case 2:
+				case 3:
+				case 4:
+				case 5:
+				case 6:
+				case 7:
+				case 8:
+				case 9:
+					return Optional.of(new JsonPrimitive("Watering can(" + (val - 1) + ")"));
+				case 10:
+					return Optional.of(new JsonPrimitive("Gricoller's can"));
+			}
+			return Optional.empty();
+		}
+	}
+
+	private static class BottomlessBucketNode extends VarbitNumberNode {
+		public BottomlessBucketNode() {
+			super(VarbitID.FARMING_TOOLS_BOTTOMLESS_BUCKET_TYPE);
+		}
+
+		@Override
+		public Optional<JsonElement> updateJson(Client client) {
+			switch (client.getVarbitValue(varbit)) {
+				case 0: // No bucket
+					return Optional.of(JsonNull.INSTANCE);
+				case 1:
+					return Optional.of(new JsonPrimitive("Empty"));
+				case 2:
+					return Optional.of(new JsonPrimitive("Compost"));
+				case 3:
+					return Optional.of(new JsonPrimitive("Supercompost"));
+				case 4:
+					return Optional.of(new JsonPrimitive("Ultracompost"));
+				default:
+					return Optional.empty();
+			}
 		}
 	}
 

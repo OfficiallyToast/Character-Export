@@ -83,6 +83,7 @@ public class CollectionLogTest extends PluginTestBase {
 		StringBuilder text = new StringBuilder();
 		for (Map.Entry<String, JsonElement> item : at(saved("collection_log"), tab, page).getAsJsonObject().entrySet()) {
 			assertEquals(item.getKey(), at(item.getValue(), "id").getAsString());
+			assertEquals("item" + item.getKey(), at(item.getValue(), "name").getAsString());
 			text.append(item.getKey()).append(':').append(at(item.getValue(), "quantity")).append(' ');
 		}
 		return text.toString().trim();

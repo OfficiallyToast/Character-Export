@@ -129,19 +129,20 @@ public class CollectionLog extends Dataset {
 			this.alternativeId = alternative > 0 ? alternative : originalId;
 			// Set an initial value for the json
 			// the load comes after so we will overwrite it if we have some other values
-			this.loadJson(createJson(0));
+			this.loadJson(createJson(client, 0));
 		}
 
-		private JsonElement createJson(int quantity) {
+		private JsonElement createJson(Client client, int quantity) {
 			JsonObject obj = new JsonObject();
 			obj.addProperty("id", originalId);
+			obj.addProperty("name", client.getItemDefinition(originalId).getMembersName());
 			obj.addProperty("quantity", quantity);
 			return obj;
 		}
 
 		@Override
 		public Optional<JsonElement> updateJson(Client client) {
-			return quantity.map(quantity -> createJson(quantity));
+			return quantity.map(quantity -> createJson(client, quantity));
 		}
 
 		@Override

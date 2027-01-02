@@ -12,6 +12,8 @@ import javax.swing.SwingUtilities;
 
 import org.junit.Test;
 
+import net.runelite.api.WorldType;
+
 /** The sidebar panel. */
 public class PanelTest extends PluginTestBase {
 	private List<String> shownTexts() throws Exception {
@@ -39,8 +41,17 @@ public class PanelTest extends PluginTestBase {
 		List<String> loggedOut = List.of("Character Exporter", "Login to begin exporting");
 		assertEquals(loggedOut, shownTexts());
 		login();
-		assertEquals(List.of("Character Exporter"), shownTexts());
+		assertEquals(List.of("Character Exporter", "Alice", "Standard"), shownTexts());
 		logout();
 		assertEquals(loggedOut, shownTexts());
+	}
+
+	@Test
+	public void worldTypeChangesAfterHop() throws Exception {
+		login();
+		startHop();
+		game.worldTypes.add(WorldType.DEADMAN);
+		finishHop();
+		assertEquals(List.of("Character Exporter", "Alice", "Deadman"), shownTexts());
 	}
 }
