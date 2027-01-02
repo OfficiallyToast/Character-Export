@@ -70,13 +70,4 @@ public abstract class ChangeEvent {
 			this.arguments = arguments;
 		}
 	}
-	
-	public static class WidgetChangeEvent extends ChangeEvent {
-		@Getter
-		private final int groupId;
-
-		public WidgetChangeEvent(final int groupId) {
-			this.groupId = groupId;
-		}
-	}
 }

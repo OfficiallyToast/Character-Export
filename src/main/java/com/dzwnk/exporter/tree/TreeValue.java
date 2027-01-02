@@ -8,35 +8,32 @@ import com.google.gson.JsonNull;
 import net.runelite.api.Client;
 
 public abstract class TreeValue extends TreeElement {
-	private JsonElement cache = JsonNull.INSTANCE;
+	private Optional<JsonElement> cache = Optional.empty();
 	private boolean needsUpdate = true;
 
 	@Override
 	public synchronized void loadJson(JsonElement element) {
-		// Only overwrite if no updateCache has been called thus far
-		// It is possible that a varbit changed before login completed
-		// so load comes after at least one update
-		if (cache.equals(JsonNull.INSTANCE)) {
-			this.cache = element;
-		}
+		// We skip game ticks until the jsons are loaded,
+		// so overwrite the cache (which should be unset)
+		cache = Optional.of(element);
 	}
 
 	@Override
 	public synchronized JsonElement toJson() {
-		return cache;
+		return cache.orElse(JsonNull.INSTANCE);
 	}
 
 	@Override
 	public synchronized void tick(Client client) {
 		if (needsUpdate) {
-			updateJson(client).ifPresent(element -> this.cache = element);
+			cache = updateJson(client).or(() -> cache);
 			needsUpdate = false;
 		}
 	}
 	
 	protected void needsUpdate() {
 		needsUpdate = true;
-	};
+	}
 
 	public abstract Optional<JsonElement> updateJson(Client client);
 }

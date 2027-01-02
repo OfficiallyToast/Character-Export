@@ -4,6 +4,7 @@ import static com.dzwnk.exporter.tree.Tree.*;
 
 import java.util.Optional;
 
+
 import com.dzwnk.exporter.tree.TreeArray;
 import com.dzwnk.exporter.tree.TreeBranch;
 import com.dzwnk.exporter.tree.TreeEntry;
@@ -12,9 +13,12 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
 import net.runelite.api.Client;
-import net.runelite.api.EnumComposition;
+import net.runelite.api.MenuAction;
 import net.runelite.api.StructComposition;
+import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.VarPlayerID;
+import net.runelite.api.gameval.VarbitID;
+import net.runelite.api.widgets.Widget;
 
 /** Pages are read from the game's own data, so new ones appear after a game update. */
 public class CollectionLog extends Dataset {
@@ -24,6 +28,9 @@ public class CollectionLog extends Dataset {
 	private static final int CLUES_ENUM = 2105;
 	private static final int MINIGAMES_ENUM = 2106;
 	private static final int OTHER_ENUM = 2107;
+	// Script that redraws the normal log after hitting the search button
+	private static final int DRAW_LOG_SCRIPT = 2240;
+	private int collectionLogOpenFor = 0;
 
 	/** Call on the client thread. */
 	public CollectionLog(Client client) {
@@ -36,6 +43,44 @@ public class CollectionLog extends Dataset {
 			tab(client, "minigames", MINIGAMES_ENUM),
 			tab(client, "other", OTHER_ENUM)
 		);
+	}
+
+	private static boolean pohLogOpen(Client client) {
+		return client.getVarbitValue(VarbitID.COLLECTION_POH_HOST_BOOK_OPEN) != 0;
+	}
+
+	private static Optional<Widget> getOwnLog(Client client) {
+		return pohLogOpen(client) ? Optional.empty() : Optional.ofNullable(client.getWidget(InterfaceID.Collection.FRAME));
+	}
+
+	private static Optional<Widget> getOwnLogIfShown(Client client) {
+		return getOwnLog(client).filter(log -> !log.isHidden());
+	}
+
+	private static Optional<Widget> getSearch(Client client) {
+		return Optional.ofNullable(client.getWidget(InterfaceID.Collection.CONTENT_SEARCH));
+	}
+
+	private static Optional<Widget> getSearchIfHidden(Client client) {
+		return getSearch(client).filter(search -> search.isSelfHidden());
+	}
+
+	@Override
+	public void tick(Client client) {
+		getOwnLogIfShown(client).ifPresentOrElse(log -> {
+			collectionLogOpenFor++;
+			if (collectionLogOpenFor == 2) {
+				getSearchIfHidden(client).ifPresent(search -> {
+					// Log is open, not in a POH and the search has not been pressed already
+					// The Plugin Hub only allows menuAction for this exact call
+					// Hit search
+					client.menuAction(-1, InterfaceID.Collection.SEARCH_TOGGLE, MenuAction.CC_OP, 1, -1, "Search", null);
+					// Redraw normal view
+					client.runScript(DRAW_LOG_SCRIPT);
+				});
+			}
+		}, () -> collectionLogOpenFor = 0);
+		super.tick(client);
 	}
 
 	private static TreeEntry tab(Client client, String key, final int tabEnumId) {
@@ -56,10 +101,10 @@ public class CollectionLog extends Dataset {
 		}
 	}
 
-	private static class CollectionLogPage extends TreeArray {
+	private static class CollectionLogPage extends TreeBranch {
 		CollectionLogPage(final Client client, final int pageItemsIndex) {
 			for (int originalId : client.getEnum(pageItemsIndex).getIntVals()) {
-				addElement(new CollectionLogNode(client, originalId));
+				putElement(String.valueOf(originalId), new CollectionLogNode(client, originalId));
 			}
 		}
 	}
@@ -69,37 +114,47 @@ public class CollectionLog extends Dataset {
 		private static final int ALTERNATIVES_ENUM = 2108;
 		private static final int ITEM_SCRIPT = 4100;
 
+		private final Client client;
 		private final int originalId;
-		private final int itemId;
-		private final Optional<Integer> alternativeId;
-		private Optional<JsonElement> constructedElement = Optional.empty();
+		private final int replacementId;
+		private final int alternativeId;
+		// Quantity of an item that was seen
+		private Optional<Integer> quantity = Optional.empty();
 
 		CollectionLogNode(Client client, final int originalId) {
 			super(ITEM_SCRIPT);
+			this.client = client;
 			this.originalId = originalId;
-			EnumComposition replacements = client.getEnum(REPLACEMENTS_ENUM);
-			EnumComposition alternatives = client.getEnum(ALTERNATIVES_ENUM);
-			int replacement = replacements.getIntValue(originalId);
-			itemId = replacement > 0 ? replacement : originalId;
-			int alternative = alternatives.getIntValue(originalId);
-			alternativeId = alternative > 0 ? Optional.of(alternative) : Optional.empty();
+			int replacement = client.getEnum(REPLACEMENTS_ENUM).getIntValue(originalId);
+			int alternative = client.getEnum(ALTERNATIVES_ENUM).getIntValue(originalId);
+			this.replacementId = replacement > 0 ? replacement : originalId;
+			this.alternativeId = alternative > 0 ? alternative : originalId;
+			// Set an initial value for the json
+			// the load comes after so we will overwrite it if we have some other values
+			this.loadJson(createJson(0));
+		}
+
+		private JsonElement createJson(int quantity) {
+			JsonObject obj = new JsonObject();
+			obj.addProperty("id", originalId);
+			obj.addProperty("quantity", quantity);
+			return obj;
 		}
 
 		@Override
 		public Optional<JsonElement> updateJson(Client client) {
-			return constructedElement;
+			return quantity.map(quantity -> createJson(quantity));
 		}
 
 		@Override
 		public void onScriptPrefiredEvent(Object[] arguments) {
 			final int itemId = (int) arguments[1];
-			final int quantity = (int) arguments[2];
-			if (itemId == originalId || itemId == this.itemId || itemId == alternativeId.orElse(-1)) {
-				JsonObject obj = new JsonObject();
-				obj.addProperty("id", itemId);
-				obj.addProperty("quantity", quantity);
-				constructedElement = Optional.of(obj);
-				needsUpdate();
+			if (itemId == originalId || itemId == this.replacementId || itemId == alternativeId) {
+				// This event is for our item, now check the log is still open and is ours
+				if (getOwnLogIfShown(client).isPresent()) {
+					quantity = Optional.of((int) arguments[2]);
+					needsUpdate();
+				}
 			}
 		}
 	}

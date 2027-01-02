@@ -31,7 +31,6 @@ import com.dzwnk.exporter.tree.ChangeEvent.ScriptPreFiredEvent;
 import com.dzwnk.exporter.tree.ChangeEvent.SkillChangeEvent;
 import com.dzwnk.exporter.tree.ChangeEvent.VarbitChangeEvent;
 import com.dzwnk.exporter.tree.ChangeEvent.VarpChangeEvent;
-import com.dzwnk.exporter.tree.ChangeEvent.WidgetChangeEvent;
 import com.dzwnk.exporter.tree.script.ScriptPreFiredNode;
 import com.google.gson.Gson;
 import com.google.inject.Inject;
@@ -55,7 +54,6 @@ import net.runelite.api.events.ItemContainerChanged;
 import net.runelite.api.events.ScriptPreFired;
 import net.runelite.api.events.StatChanged;
 import net.runelite.api.events.VarbitChanged;
-import net.runelite.api.events.WidgetLoaded;
 import net.runelite.api.gameval.VarPlayerID;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.config.RuneScapeProfileType;
@@ -139,13 +137,6 @@ public class CharacterStateExporterPlugin extends Plugin
 	}
 
 	@Subscribe
-	public synchronized void onWidgetLoaded(WidgetLoaded event) {
-		datasets.ifPresent(datasets -> {
-			datasets.onChange(new WidgetChangeEvent(event.getGroupId()));
-		});
-	}
-
-	@Subscribe
 	public synchronized void onScriptPreFired(ScriptPreFired event) {
 		datasets.ifPresent(datasets -> {
 			if (ScriptPreFiredNode.anySubscribedTo(event.getScriptId())) {
@@ -155,13 +146,6 @@ public class CharacterStateExporterPlugin extends Plugin
 				}
 			}
 		});
-	}
-
-	private CompletableFuture<Void> clearDatasets() {
-		CompletableFuture<Void> future = datasets.map(datasets -> datasets.forceSaveAllDatasets()).orElse(CompletableFuture.completedFuture(null));
-		datasets = Optional.empty();
-		panel.onLogout();
-		return future;
 	}
 
 	@Subscribe
@@ -181,13 +165,6 @@ public class CharacterStateExporterPlugin extends Plugin
 		}
 	}
 
-	private void resetDatasets(String playerName, String worldType) {
-		clearDatasets();
-		// Create new Datasets with current player name and world type
-		datasets = Optional.of(new Datasets(this, playerName, worldType));
-		panel.onLogin(playerName);
-	}
-
 	@Subscribe
 	public synchronized void onGameTick(GameTick event) {
 		// If logged in and on a valid world type
@@ -201,6 +178,20 @@ public class CharacterStateExporterPlugin extends Plugin
 			}
 			datasets.ifPresent(datasets -> datasets.tick(getClient()));
 		});
+	}
+
+	private CompletableFuture<Void> clearDatasets() {
+		CompletableFuture<Void> future = datasets.map(datasets -> datasets.forceSaveAllDatasets()).orElse(CompletableFuture.completedFuture(null));
+		datasets = Optional.empty();
+		panel.onLogout();
+		return future;
+	}
+
+	private void resetDatasets(String playerName, String worldType) {
+		clearDatasets();
+		// Create new Datasets with current player name and world type
+		datasets = Optional.of(new Datasets(this, playerName, worldType));
+		panel.onLogin(playerName);
 	}
 
 	private Optional<String> getPlayerName() {

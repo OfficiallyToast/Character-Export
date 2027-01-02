@@ -52,6 +52,7 @@ public class Datasets {
 	private String playerName;
 	private String worldType;
 	private Gson gson;
+	private CompletableFuture<Void> loadedJsons;
 	
 	public Datasets(CharacterStateExporterPlugin plugin, String playerName, String worldType) {
 		this.plugin = plugin;
@@ -76,7 +77,7 @@ public class Datasets {
 		datasets.add(new Slayer());
 		datasets.add(new Storage());
 		datasets.add(new Unlocks());
-		loadAllDatasets();
+		loadedJsons = loadAllDatasets();
 	}
 
 	public boolean matches(String playerName, String worldType) {
@@ -88,6 +89,9 @@ public class Datasets {
 	}
 	
 	public void tick(Client client) {
+		if (!loadedJsons.isDone()) {
+			return; // Skip for now
+		}
 		if (client.getTickCount() % 100 == 0) {
 			saveAllDatasets();
 		}
@@ -106,8 +110,8 @@ public class Datasets {
 		return getBasePath().joinSegment("." + key + "-temp.json");
 	}
 
-	private final void loadAllDatasets() {
-		CompletableFuture.runAsync(()->{
+	private final CompletableFuture<Void> loadAllDatasets() {
+		return CompletableFuture.runAsync(()->{
 			for (Dataset dataset : datasets) {
 				Filepath loadFrom;
 				try {
@@ -157,9 +161,9 @@ public class Datasets {
 		return saveAllDatasets(Optional.empty());
 	}
 
-	public void saveAllDatasets() {
+	public CompletableFuture<Void> saveAllDatasets() {
 		// Save only if the interval has passed since the dataset was last saved
-		saveAllDatasets(Optional.of(plugin
+		return saveAllDatasets(Optional.of(plugin
 			.getConfig()
 			.exportFrequency()
 			.getInterval()
